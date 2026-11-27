@@ -1,28 +1,62 @@
-# PBJ DrawAttack
+# DrawAttack
 
-A PBJ Publishing revival of the DrawAttack multiplayer drawing game.
+A multiplayer drawing and guessing game for Nintendo 3DS and web browsers.
+
+This repository is the **Programs By Josh (PBJ)** continuation of the original DrawAttack project created by [Cruel](https://github.com/Cruel/DrawAttack).
+
+PBJ maintains and extends the game while preserving the original project history and applicable third-party credits.
+
+## Project components
+
+- Nintendo 3DS homebrew application
+- Browser-based multiplayer client
+- Cloudflare Worker and global multiplayer rooms
+- Public server directory
+- Self-hosted multiplayer server and WebSocket bridge
 
 ## Project services
 
-- Website and server directory: <https://drawattack.programsbyjosh.ca/>
-- Public server list: <https://drawattack.programsbyjosh.ca/servers.txt>
-- Self-hosting: <https://drawattack.programsbyjosh.ca/self-hosted>
-- PBJ Global game server: `wss://online.drawattack.programsbyjosh.ca/game`
+- **Website:** https://drawattack.programsbyjosh.ca/
+- **Public server directory:** https://drawattack.programsbyjosh.ca/servers.txt
+- **Self-hosting:** https://drawattack.programsbyjosh.ca/self-hosted
+- **PBJ Global game server:** `wss://online.drawattack.programsbyjosh.ca/game`
 
-The Cloudflare Worker, D1 directory, R2 release storage, DNS configuration, and server-review API are documented in [`cloudflare/README.md`](cloudflare/README.md).
+## Getting the source
 
-## Build prerequisites
+Clone the repository and its required Tween Engine submodule:
 
-The original project depends on the Tween Engine submodule at `external/tween-engine`. The source archive does not contain the submodule contents. Restore it from the upstream repository before compiling:
+`git clone --recurse-submodules https://github.com/TheFirstJOman/DrawAttack.git`
 
-```sh
-git clone https://github.com/cpp3ds/universal-tween-engine-cpp.git external/tween-engine
-```
+`cd DrawAttack`
 
-## Server
+For an existing clone, initialize the submodule with:
 
-Self-hosting requirements and the systemd service are in [`deploy/server/README.md`](deploy/server/README.md).
+`git submodule update --init --recursive`
+
+The Nintendo 3DS application uses cpp3ds and the devkitPro/devkitARM homebrew toolchain.
+
+## Cloudflare and browser client
+
+The Cloudflare Worker, D1 database, R2 release storage, browser client, and global multiplayer room implementation are documented in `cloudflare/README.md`.
+
+## Self-hosted servers
+
+Server packaging, installation, and the systemd service are documented in `deploy/server/README.md`.
+
+## Contributing
+
+This repository is maintained by Programs By Josh.
+
+The original DrawAttack project remains available at:
+
+https://github.com/Cruel/DrawAttack
+
+The `upstream` Git remote points to the original project. The `origin` remote points to the Programs By Josh fork.
 
 ## Credits and license
 
-See [`LICENSE`](LICENSE) for the source license. Third-party components and translations retain their applicable notices.
+- **Original DrawAttack project:** [Cruel](https://github.com/Cruel/DrawAttack)
+- **Tween Engine:** [cpp3ds universal-tween-engine-cpp](https://github.com/cpp3ds/universal-tween-engine-cpp)
+- Third-party components and translations retain their respective authorship and license notices.
+
+See `LICENSE` for licensing terms.
