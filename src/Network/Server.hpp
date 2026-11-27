@@ -6,8 +6,9 @@
 #include "NetworkEvents.hpp"
 #include "ServerConfig.hpp"
 #include <list>
+#include <set>
 
-#define SERVER_VERSION "1.3"
+#define SERVER_VERSION "1.4"
 #define PING_TIMEOUT 15.f
 
 namespace DrawAttack {
@@ -33,16 +34,22 @@ public:
 	void sendPlayerData(cpp3ds::TcpSocket* socket);
 	void sendDrawData(cpp3ds::TcpSocket* socket);
 
-	void startRound(Player& drawer, std::string word, float duration);
+	void startRound(const Player& drawer, std::string word, float duration);
 
 	const Player& getNextDrawer();
 	std::string getNextWord();
 
 private:
 	void clearDrawData();
+	void sendReadyStates();
+	void sendHostStatuses();
+	void endRound(NetworkEvent::EventType result);
 
 	Mode m_mode;
 	cpp3ds::TcpSocket* m_currentDrawer;
+	cpp3ds::TcpSocket* m_hostSocket;
+	std::set<cpp3ds::TcpSocket*> m_readyPlayers;
+	std::set<cpp3ds::TcpSocket*> m_roundPlayers;
 
 	bool m_running;
 	unsigned short m_port;
@@ -53,7 +60,6 @@ private:
 	std::string m_currentWord;
 	float m_roundDuration;
 	cpp3ds::Clock m_roundClock;
-	cpp3ds::Clock m_roundTimeoutClock;
 
 	cpp3ds::TcpListener m_listener;
 	std::vector<cpp3ds::TcpSocket*> m_sockets;

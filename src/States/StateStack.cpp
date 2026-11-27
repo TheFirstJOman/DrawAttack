@@ -1,4 +1,5 @@
 #include "StateStack.hpp"
+#include "../ShutdownDiagnostics.hpp"
 #include <cassert>
 
 
@@ -63,6 +64,14 @@ void StateStack::popState()
 void StateStack::clearStates()
 {
 	m_pendingList.push_back(PendingChange(Clear));
+}
+
+void StateStack::shutdown()
+{
+	shutdownTrace("STATESTACK_CLEAR_BEGIN");
+	m_pendingList.clear();
+	m_stack.clear();
+	shutdownTrace("STATESTACK_CLEAR_END");
 }
 
 bool StateStack::isEmpty() const

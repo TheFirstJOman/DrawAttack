@@ -8,13 +8,16 @@ namespace DrawAttack {
 			Title,
 			Menu,
 			ServerSelect,
+			ServerSource,
+			ManualServer,
 			NameSelect,
 			Play,
 			Loading,
 			ColorPicker,
 			Pause,
 			TransitionMessage,
-		};
+		    RoomHub,
+};
 	}
 }
 

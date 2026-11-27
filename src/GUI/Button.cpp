@@ -1,4 +1,7 @@
 #include "Button.hpp"
+#include "../GameAudio.hpp"
+#include <algorithm>
+#include <cmath>
 
 
 namespace gui3ds {
@@ -42,6 +45,7 @@ void Button::setContentSize(const cpp3ds::Vector2f& size)
 {
 	NinePatch::setContentSize(size);
 	m_autoSize = false;
+	m_needsUpdate = true;
 }
 
 
@@ -49,6 +53,19 @@ void Button::setContentSize(float width, float height)
 {
 	NinePatch::setContentSize(width, height);
 	m_autoSize = false;
+	m_needsUpdate = true;
+}
+
+
+void Button::setSize(float width, float height)
+{
+	const cpp3ds::FloatRect padding = getPadding();
+	const cpp3ds::Vector2u textureSize = getTexture() ? getTexture()->getSize() : cpp3ds::Vector2u(0, 0);
+	const float contentWidth = std::max(padding.width, width - static_cast<float>(textureSize.x) + padding.width);
+	const float contentHeight = std::max(padding.height, height - static_cast<float>(textureSize.y) + padding.height);
+	NinePatch::setContentSize(contentWidth, contentHeight);
+	m_autoSize = false;
+	m_needsUpdate = true;
 }
 
 
@@ -140,6 +157,7 @@ void Button::autoSize()
 
 bool Button::processEvent(const cpp3ds::Event &event)
 {
+	ensureUpdate();
 	if (event.type == cpp3ds::Event::TouchBegan)
 	{
 		if (m_rect.contains(event.touch.x, event.touch.y))
@@ -153,10 +171,13 @@ bool Button::processEvent(const cpp3ds::Event &event)
 	if (event.type == cpp3ds::Event::TouchEnded)
 	{
 		if (m_active) {
+			const bool releasedInside = m_rect.contains(event.touch.x, event.touch.y);
 			m_active = false;
 			m_needsUpdate = true;
-			if (m_clickFunction)
+			if (releasedInside && m_clickFunction) {
+				DrawAttack::GameAudio::playClick();
 				m_clickFunction();
+			}
 			return false;
 		}
 	}
@@ -187,12 +208,15 @@ void Button::ensureUpdate() const
 		cpp3ds::FloatRect padding = getPadding();
 		cpp3ds::Vector2f contentSize = NinePatch::getContentSize();
 
-		if (m_autoSize && getTexture()) {
+		if (getTexture()) {
+			// NinePatch expands the outer drawable by the texture's fixed edges.
+			// The previous explicit-size branch used only the stretchable centre,
+			// leaving a tiny hitbox at the button's top-left corner.
 			m_size.x = contentSize.x + getTexture()->getSize().x - padding.width;
 			m_size.y = contentSize.y + getTexture()->getSize().y - padding.height;
 		} else {
-			m_size.x = contentSize.x - padding.width;
-			m_size.y = contentSize.y - padding.height;
+			m_size.x = contentSize.x;
+			m_size.y = contentSize.y;
 		}
 
 		m_text.setOrigin(std::round(textBounds.left + textBounds.width/2),
@@ -211,10 +235,7 @@ void Button::ensureUpdate() const
 		m_needsUpdate = false;
 	}
 
-	m_rect.left = getPosition().x;
-	m_rect.top = getPosition().y;
-	m_rect.width = m_size.x;
-	m_rect.height = m_size.y;
+	m_rect = getTransform().transformRect(cpp3ds::FloatRect(0.f, 0.f, m_size.x, m_size.y));
 }
 
 

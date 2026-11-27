@@ -1,0 +1,21 @@
+[Unit]
+Description=PBJ DrawAttack Global Game Server
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=drawattack
+Group=drawattack
+WorkingDirectory=/opt/drawattack
+ExecStart=/opt/drawattack/DrawAttack-server 5000 /opt/drawattack/server.xml /opt/drawattack/words.txt
+Restart=on-failure
+RestartSec=5
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=strict
+ProtectHome=true
+ReadWritePaths=/opt/drawattack
+
+[Install]
+WantedBy=multi-user.target

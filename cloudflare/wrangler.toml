@@ -1,0 +1,41 @@
+name = "pbj-drawattack-directory"
+main = "worker/src/index.ts"
+compatibility_date = "2026-11-23"
+workers_dev = false
+
+# The website and WSS multiplayer endpoint share this Worker.
+# Cloudflare Custom Domains provision DNS and edge TLS for both hostnames.
+routes = [
+  { pattern = "drawattack.programsbyjosh.ca", custom_domain = true },
+  { pattern = "online.drawattack.programsbyjosh.ca", custom_domain = true }
+]
+
+
+[[durable_objects.bindings]]
+name = "GAME_ROOMS"
+class_name = "DrawAttackRoom"
+
+[[migrations]]
+tag = "v1"
+new_sqlite_classes = ["DrawAttackRoom"]
+
+[assets]
+directory = "./worker/public"
+binding = "ASSETS"
+run_worker_first = true
+
+[[d1_databases]]
+binding = "DB"
+database_name = "pbj-drawattack"
+database_id = "04483c22-6347-4da3-a2a5-3fd09e569479"
+migrations_dir = "./worker/migrations"
+
+[[r2_buckets]]
+binding = "DOWNLOADS"
+bucket_name = "pbj-drawattack-downloads"
+
+[vars]
+SELF_HOSTED_SERVER_KEY = "DrawAttack-Server-linux-x86_64.tar.gz"
+
+[triggers]
+crons = ["*/15 * * * *"]

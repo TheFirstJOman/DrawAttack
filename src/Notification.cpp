@@ -8,6 +8,12 @@ cpp3ds::Texture Notification::m_texture;
 float Notification::m_spawnPositionY = 0.f;
 std::vector<std::unique_ptr<Notification>> Notification::notifications;
 
+void Notification::releaseGraphicsResources()
+{
+	notifications.clear();
+	m_texture.destroy();
+}
+
 
 Notification::Notification()
 : m_markForDelete(false)

@@ -1,4 +1,5 @@
 #include "TransitionMessageState.hpp"
+#include "../GUI/DrawAttackTheme.hpp"
 #include <cpp3ds/Window/Window.hpp>
 
 
@@ -7,10 +8,10 @@ namespace DrawAttack {
 TransitionMessageState::TransitionMessageState(StateStack& stack, Context& context)
 : State(stack, context)
 {
-	m_text.setFillColor(cpp3ds::Color::White);
-	m_text.setCharacterSize(14);
-	m_text.setPosition(20.f, 60.f);
-	m_text.setString(getContext().transition.message + _("\nPress A to continue."));
+	m_text.setFillColor(ui::ink());
+	m_text.setCharacterSize(16);
+	m_text.setPosition(37.f, 99.f);
+	m_text.setString(getContext().transition.message);
 
 	m_rectangle.setSize(cpp3ds::Vector2f(400, 240));
 	m_rectangle.setFillColor(cpp3ds::Color(0, 0, 0, 200));
@@ -18,13 +19,17 @@ TransitionMessageState::TransitionMessageState(StateStack& stack, Context& conte
 
 void TransitionMessageState::renderTopScreen(cpp3ds::Window& window)
 {
-	window.draw(m_rectangle);
-	window.draw(m_text);
+    ui::topBase(window);
+    ui::panel(window,22.f,35.f,356.f,170.f,ui::paper(),ui::gold());
+    ui::label(window,"ROUND UPDATE",40.f,49.f,11,ui::teal(),true);
+    window.draw(m_text);
 }
 
 void TransitionMessageState::renderBottomScreen(cpp3ds::Window& window)
 {
-	window.draw(m_rectangle);
+    ui::bottomBase(window);
+    ui::panel(window,16.f,72.f,288.f,92.f,ui::paper(),ui::coral());
+    ui::label(window,"PRESS A TO CONTINUE",64.f,104.f,15,ui::ink(),true);
 }
 
 bool TransitionMessageState::update(float delta)

@@ -1,0 +1,2 @@
+ADMIN_TOKEN=replace-with-a-long-random-local-only-token
+RATE_LIMIT_SALT=replace-with-a-random-salt

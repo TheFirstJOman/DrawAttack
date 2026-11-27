@@ -6,9 +6,7 @@
 #include <cpp3ds/Network.hpp>
 #include <TweenEngine/TweenManager.h>
 #include "ServerListItem.hpp"
-
-#define SERVER_LIST_HOST "http://cruels.net"
-#define SERVER_LIST_URI  "/drawattack.txt"
+#include "Network/ServerAddress.hpp"
 
 namespace DrawAttack {
 
@@ -23,6 +21,8 @@ public:
 	void update(float delta);
 	ServerListItem* getSelectedItem();
 	bool isLoading() const;
+	unsigned int getPage() const;
+	unsigned int getPageCount() const;
 
 protected:
 	void draw(cpp3ds::RenderTarget& target, cpp3ds::RenderStates states) const;
@@ -31,6 +31,7 @@ private:
 	std::vector<std::unique_ptr<ServerListItem>> m_servers;
 	TweenEngine::TweenManager   m_tweenManager;
 	ServerListItem*             m_selected;
+	unsigned int                m_page;
 };
 
 } // namespace DrawAttack

@@ -1,42 +1,39 @@
 #include "PlayState.hpp"
+#include "../GUI/DrawAttackTheme.hpp"
 #include "../Notification.hpp"
 #include <TweenEngine/Tween.h>
-#ifndef EMULATION
-#include <3ds.h>
-#endif
+#include <cstdio>
+#include "../GameAudio.hpp"
 
 
 namespace DrawAttack {
 
 PlayState::PlayState(StateStack& stack, Context& context)
 : State(stack, context)
+, m_roundDuration(0.f)
 , m_mode(Mode::Spectate)
 , m_boardCopy(nullptr)
+, m_hideBottomBoardDuringWaitTransition(false)
+, m_ready(false)
+, m_readyPending(false)
+, m_startPending(false)
+, m_isHost(false)
+, m_isGlobal(false)
+, m_isCountdown(false)
+, m_readyCount(0)
+, m_personalBest(0)
 , m_chatLogVelocity(0.f)
-, m_recorder(&context)
-, m_isRecording(false)
 {
 	m_textBackgroundTexture.loadFromFile("images/button-radius.9.png");
 	m_buttonTexture.loadFromFile("images/button.9.png");
 	m_iconFont.loadFromFile("fonts/fontawesome.ttf");
 
-	m_overlayBackground.setSize(cpp3ds::Vector2f(400.f, 240.f));
-	m_overlayBackground.setFillColor(cpp3ds::Color(0, 0, 0, 150));
-
-	m_iconMicrophone.setFont(m_iconFont);
-	m_iconMicrophone.setString(L"\uf130");
-	m_iconMicrophone.setCharacterSize(100);
-	m_iconMicrophone.setPosition(160.f, 100.f);
-	m_iconMicrophone.setFillColor(cpp3ds::Color(0, 255, 0, 150));
-	m_iconMicrophone.setOutlineColor(cpp3ds::Color(0, 0, 0, 150));
-	m_iconMicrophone.setOutlineThickness(2.f);
-	m_iconMicrophone.setOrigin(m_iconMicrophone.getLocalBounds().width / 2.f, m_iconMicrophone.getLocalBounds().height / 2.f);
-
 	m_buttonClear.setTexture(&m_buttonTexture);
 	m_buttonClear.getText().setCharacterSize(20);
 	m_buttonClear.setTextOffset(cpp3ds::Vector2f(-1, -1));
-	m_buttonClear.setColor(cpp3ds::Color(255,255,255,0));
-	m_buttonClear.setTextColor(cpp3ds::Color(0,0,0,0));
+	m_buttonClear.setColor(ui::paper());
+	m_buttonClear.setTextColor(ui::ink());
+	m_buttonClear.setTextActiveColor(ui::coral());
 	m_buttonClear.setActiveColor(cpp3ds::Color(200,200,255));
 	m_buttonClear.getText().setFont(m_iconFont);
 	m_buttonClear.setString(L"\uf1f8");
@@ -48,8 +45,9 @@ PlayState::PlayState(StateStack& stack, Context& context)
 
 	m_buttonUndo.setTexture(&m_buttonTexture);
 	m_buttonUndo.getText().setCharacterSize(20);
-	m_buttonUndo.setColor(cpp3ds::Color(255,255,255,0));
-	m_buttonUndo.setTextColor(cpp3ds::Color(0,0,0,0));
+	m_buttonUndo.setColor(ui::paper());
+	m_buttonUndo.setTextColor(ui::ink());
+	m_buttonUndo.setTextActiveColor(ui::coral());
 	m_buttonUndo.setActiveColor(cpp3ds::Color(200,200,255));
 	m_buttonUndo.getText().setFont(m_iconFont);
 	m_buttonUndo.setString(L"\uf0e2");
@@ -61,8 +59,9 @@ PlayState::PlayState(StateStack& stack, Context& context)
 
 	m_buttonColor.setTexture(&m_buttonTexture);
 	m_buttonColor.getText().setCharacterSize(20);
-	m_buttonColor.setColor(cpp3ds::Color(255,255,255,0));
-	m_buttonColor.setTextColor(cpp3ds::Color(0,0,0,0));
+	m_buttonColor.setColor(ui::paper());
+	m_buttonColor.setTextColor(ui::ink());
+	m_buttonColor.setTextActiveColor(ui::coral());
 	m_buttonColor.setActiveColor(cpp3ds::Color(200,200,255));
 	m_buttonColor.getText().setFont(m_iconFont);
 	m_buttonColor.setString(L"\uf1fb");
@@ -73,8 +72,9 @@ PlayState::PlayState(StateStack& stack, Context& context)
 
 	m_buttonPass.setTexture(&m_buttonTexture);
 	m_buttonPass.getText().setCharacterSize(20);
-	m_buttonPass.setColor(cpp3ds::Color(255,255,255,0));
-	m_buttonPass.setTextColor(cpp3ds::Color(0,0,0,0));
+	m_buttonPass.setColor(ui::paper());
+	m_buttonPass.setTextColor(ui::ink());
+	m_buttonPass.setTextActiveColor(ui::coral());
 	m_buttonPass.setActiveColor(cpp3ds::Color(200,200,255));
 	m_buttonPass.setTextOffset(cpp3ds::Vector2f(0, -1));
 	m_buttonPass.getText().setFont(m_iconFont);
@@ -83,6 +83,63 @@ PlayState::PlayState(StateStack& stack, Context& context)
 	m_buttonPass.onClick([this]{
 		getContext().client.sendRoundPass();
 	});
+
+	m_buttonReady.setTexture(&m_buttonTexture);
+	m_buttonReady.setSize(132.f, 38.f);
+	m_buttonReady.setPosition(4.f, 160.f);
+	m_buttonReady.setString(_("READY"));
+	m_buttonReady.getText().setCharacterSize(13);
+	m_buttonReady.setColor(ui::teal());
+	m_buttonReady.setTextColor(ui::paper());
+	m_buttonReady.setTextActiveColor(ui::gold());
+	m_buttonReady.setActiveColor(cpp3ds::Color(200, 255, 255));
+	m_buttonReady.onClick([this]{
+		if (m_readyPending || m_startPending) return;
+		const bool nextReady = !m_ready;
+		m_ready = nextReady;
+		m_readyPending = true;
+		const cpp3ds::String status = nextReady ? _("MARKING READY...") : _("UPDATING READY STATUS...");
+		m_onlineActionTextTop.setString(status);
+		m_onlineActionTextBottom.setString(status);
+		m_buttonReady.setString(_("UPDATING..."));
+		getContext().client.sendReady(m_ready);
+	});
+
+	m_buttonStartRound.setTexture(&m_buttonTexture);
+	m_buttonStartRound.setSize(176.f, 38.f);
+	m_buttonStartRound.setPosition(140.f, 160.f);
+	m_buttonStartRound.setString(_("START ROUND"));
+	m_buttonStartRound.getText().setCharacterSize(13);
+	m_buttonStartRound.setColor(ui::coral());
+	m_buttonStartRound.setTextColor(ui::paper());
+	m_buttonStartRound.setTextActiveColor(ui::gold());
+	m_buttonStartRound.setActiveColor(cpp3ds::Color(255, 220, 210));
+	m_buttonStartRound.onClick([this]{
+		if (m_isHost && !m_isGlobal && m_readyCount >= 2 && !m_startPending) {
+			m_startPending = true;
+			m_onlineActionTextTop.setString(_("STARTING ROUND..."));
+			m_onlineActionTextBottom.setString(_("STARTING ROUND..."));
+			m_buttonStartRound.setString(_("STARTING..."));
+			getContext().client.sendHostStart();
+			Notification::spawn(_("Starting the round..."));
+		}
+	});
+
+	m_readyCountText.setCharacterSize(12);
+	m_readyCountText.setStyle(cpp3ds::Text::Bold);
+	m_readyCountText.setFillColor(ui::teal());
+	m_readyCountText.setPosition(16.f, 10.f);
+	m_onlineActionTextTop.setCharacterSize(16);
+	m_onlineActionTextTop.setStyle(cpp3ds::Text::Bold);
+	m_onlineActionTextTop.setFillColor(ui::paper());
+	m_onlineActionTextBottom.setCharacterSize(13);
+	m_onlineActionTextBottom.setStyle(cpp3ds::Text::Bold);
+	m_onlineActionTextBottom.setFillColor(ui::paper());
+	{
+		const cpp3ds::FloatRect bounds = m_readyCountText.getLocalBounds();
+		m_readyCountText.setOrigin(bounds.left + bounds.width / 2.f, bounds.top + bounds.height / 2.f);
+		m_readyCountText.setPosition(160.f, 218.f);
+	}
 
 	m_board.create(320, 240);
 	m_board.setLineThickness(1);
@@ -94,6 +151,27 @@ PlayState::PlayState(StateStack& stack, Context& context)
 	m_roundWordText.getText().setStyle(cpp3ds::Text::Bold);
 
 	m_countdownText.setTexture(&m_textBackgroundTexture);
+
+	m_personalScoreText.setCharacterSize(14);
+	m_personalScoreText.setStyle(cpp3ds::Text::Bold);
+	m_personalScoreText.setFillColor(ui::ink());
+	m_personalScoreText.setPosition(52.f, 30.f);
+	m_personalScoreText.setString("0");
+	m_personalBestText.setCharacterSize(14);
+	m_personalBestText.setStyle(cpp3ds::Text::Bold);
+	m_personalBestText.setFillColor(ui::ink());
+	m_personalBestText.setPosition(128.f, 30.f);
+	m_personalBestText.setString("0");
+	{
+		std::FILE* file = std::fopen("sdmc:/drawattack-highscore.txt", "r");
+		if (file) {
+			unsigned int savedBest = 0;
+			if (std::fscanf(file, "%u", &savedBest) == 1)
+				m_personalBest = savedBest;
+			std::fclose(file);
+		}
+		m_personalBestText.setString(_("%d", static_cast<int>(m_personalBest)));
+	}
 
 	m_chatLog.setCharacterSize(14);
 	m_chatLog.setPosition(40.f, -3.f);
@@ -107,13 +185,14 @@ PlayState::PlayState(StateStack& stack, Context& context)
 PlayState::~PlayState()
 {
 	getContext().client.disconnect();
-//	for (auto& player : m_players)
-//		player.second.voiceStream.stop();
 }
 
 
 void PlayState::renderTopScreen(cpp3ds::Window& window)
 {
+    if (m_mode == Mode::Wait || m_mode == Mode::Spectate)
+        ui::rect(window, 0.f, 0.f, 400.f, 240.f, cpp3ds::Color::White);
+
 	if (m_mode == Mode::Draw) {
 		if (m_boardCopy) {
 			window.draw(m_board);
@@ -136,51 +215,102 @@ void PlayState::renderTopScreen(cpp3ds::Window& window)
 			window.draw(player.second.bubble);
 	}
 
-	// Draw scoreboard on top
-	if (m_scoreBoard.isVisible() && !m_chatLog.isVisible())
-		window.draw(m_scoreBoard);
 	if (m_chatLog.isVisible())
 		window.draw(m_chatLog);
+
+	if (m_readyPending || m_startPending) {
+		ui::panel(window, 46.f, 82.f, 308.f, 76.f, ui::ink(), ui::coral());
+		ui::label(window, "ROOM UPDATE", 70.f, 96.f, 11, ui::gold(), true);
+		const cpp3ds::FloatRect bounds = m_onlineActionTextTop.getLocalBounds();
+		m_onlineActionTextTop.setPosition(200.f - bounds.width / 2.f, 119.f);
+		window.draw(m_onlineActionTextTop);
+	}
+
+    // Every gameplay mode uses the same full-width upper-screen frame.
+    ui::gameFrame(window, 0.f, 0.f, 400.f, 240.f, false);
 }
 
 
 void PlayState::renderBottomScreen(cpp3ds::Window& window)
 {
-	if (m_mode == Mode::Draw) {
-		if (m_boardCopy) {
-			window.draw(*m_boardCopy);
-			window.draw(m_keyboard);
-		} else {
-			window.draw(m_board);
-		}
-		window.draw(m_buttonUndo);
-		window.draw(m_buttonPass);
-		window.draw(m_buttonColor);
-		window.draw(m_buttonClear);
-	} else {
-		if (m_boardCopy) {
-			window.draw(m_board);
-			window.draw(m_buttonUndo);
-			window.draw(m_buttonPass);
-			window.draw(m_buttonColor);
-			window.draw(m_buttonClear);
-		}
-	}
+    if (m_mode == Mode::Wait || m_mode == Mode::Spectate || m_hideBottomBoardDuringWaitTransition)
+        ui::rect(window, 0.f, 0.f, 320.f, 240.f, cpp3ds::Color::White);
 
-	if (m_mode == Mode::Guess) {
-		window.draw(m_keyboard);
-		if (!m_boardCopy)
-			window.draw(m_countdownText);
-	}
+    if (m_mode == Mode::Draw && !m_hideBottomBoardDuringWaitTransition) {
+        if (m_boardCopy && !m_hideBottomBoardDuringWaitTransition) {
+            window.draw(*m_boardCopy);
+            window.draw(m_keyboard);
+        } else {
+            window.draw(m_board);
+        }
+        ui::rect(window,0.f,201.f,320.f,39.f,ui::paper());
+        ui::rect(window,0.f,201.f,320.f,2.f,ui::coral());
+        window.draw(m_buttonUndo);
+        window.draw(m_buttonPass);
+        window.draw(m_buttonColor);
+        window.draw(m_buttonClear);
+    } else {
+        if (m_boardCopy && !m_hideBottomBoardDuringWaitTransition) {
+            window.draw(m_board);
+            ui::rect(window,0.f,201.f,320.f,39.f,ui::paper());
+            ui::rect(window,0.f,201.f,320.f,2.f,ui::teal());
+            window.draw(m_buttonUndo);
+            window.draw(m_buttonPass);
+            window.draw(m_buttonColor);
+            window.draw(m_buttonClear);
+        }
+    }
 
-	if (m_mode == Mode::Wait) {
-		window.draw(m_keyboard);
-	}
+    if (m_mode == Mode::Guess) {
+        window.draw(m_keyboard);
+        if (!m_boardCopy)
+            window.draw(m_countdownText);
+    }
 
-	if (m_isRecording) {
-		window.draw(m_overlayBackground);
-		window.draw(m_iconMicrophone);
-	}
+    if (m_mode == Mode::Wait) {
+        window.draw(m_buttonReady);
+        if (m_isHost && !m_isGlobal)
+            window.draw(m_buttonStartRound);
+        if (m_isCountdown)
+            window.draw(m_countdownText);
+    } else if (m_mode == Mode::Spectate) {
+        window.draw(m_buttonReady);
+        if (m_roundDuration > 0.f)
+            window.draw(m_countdownText);
+    }
+
+    if (m_readyPending || m_startPending) {
+        ui::panel(window, 24.f, 88.f, 272.f, 64.f, ui::ink(), ui::gold());
+        ui::label(window, "PLEASE WAIT", 42.f, 99.f, 10, ui::teal(), true);
+        const cpp3ds::FloatRect bounds = m_onlineActionTextBottom.getLocalBounds();
+        m_onlineActionTextBottom.setPosition(160.f - bounds.width / 2.f, 121.f);
+        window.draw(m_onlineActionTextBottom);
+    }
+
+    // Compact status card on the lower display; keep the upper drawing display clear.
+    ui::panel(window, 8.f, 6.f, 304.f, 82.f,
+              cpp3ds::Color(247, 243, 233, 232), ui::teal());
+    if (m_mode == Mode::Wait || m_mode == Mode::Spectate)
+        window.draw(m_readyCountText);
+    ui::label(window, "SCORE", 16.f, 30.f, 8, ui::coral(), true);
+    ui::label(window, "BEST", 94.f, 30.f, 8, ui::teal(), true);
+    window.draw(m_personalScoreText);
+    window.draw(m_personalBestText);
+    ui::label(window, "Press START for pause menu", 16.f, 51.f, 10, ui::muted(), true);
+    ui::label(window, "Hold Y for standings", 16.f, 66.f, 10, ui::muted(), true);
+
+    // The full player standings panel is also kept on the lower display.
+    if (m_scoreBoard.isVisible())
+        window.draw(m_scoreBoard);
+
+    if (m_mode == Mode::Draw && !m_hideBottomBoardDuringWaitTransition) {
+        // DRAWATTACK_BOTTOM_DRAW_FRAME_V068
+        ui::gameFrame(window, 0.f, 0.f, 320.f, 201.f, true);
+    } else if (m_mode == Mode::Guess) {
+        ui::gameFrame(window, 0.f, 0.f, 320.f, 240.f, true);
+    } else if (m_mode == Mode::Wait || m_mode == Mode::Spectate || m_hideBottomBoardDuringWaitTransition) {
+        ui::gameFrame(window, 0.f, 0.f, 320.f, 240.f, true);
+    }
 }
 
 
@@ -196,17 +326,19 @@ bool PlayState::update(float delta)
 				break;
 	} else {
 		event.type = NetworkEvent::ServerShutdown;
-		event.server.message = "(None)";
+		const std::string& disconnectDetail = getContext().client.getConnectionError();
+        event.server.message = disconnectDetail.empty()
+            ? "Connection lost without a WebSocket close reason."
+            : disconnectDetail;
 		processNetworkEvent(event);
 	}
 	getContext().client.flushPacket();
 
 	// Update keyboard
-	if (m_mode != Mode::Draw) {
+	if (m_mode == Mode::Guess) {
 		cpp3ds::String text;
-		if (m_keyboard.popString(text)) {
+		if (m_keyboard.popString(text))
 			getContext().client.sendText(getContext().name, text);
-		}
 	}
 	m_keyboard.update(delta);
 
@@ -215,13 +347,28 @@ bool PlayState::update(float delta)
 		player.second.bubble.update(delta);
 	}
 
-	// Update countdown timer(s)
-	if (m_mode != Mode::Wait) {
+	// Update only a live round or an active ready countdown. Round completion
+	// clears m_roundDuration immediately, including while the board transition
+	// animates back to the lobby, so the old round clock cannot keep ticking.
+	if (m_roundDuration > 0.f && (m_mode != Mode::Wait || m_isCountdown)) {
 		float time = m_roundDuration - m_countdownClock.getElapsedTime().asSeconds();
 		if (time < 0.f)
 			time = 0.f;
 		m_countdownText.setString(_("%.0f", time));
+	} else {
+		m_countdownText.setString("");
 	}
+	if (m_isHost && !m_isGlobal)
+		m_buttonStartRound.setString(m_startPending ? _("STARTING...") : (m_readyCount >= 2 ? _("START ROUND") : _("NEED 2 READY")));
+	else
+		m_buttonStartRound.setString(_("START ROUND"));
+	if (m_readyPending)
+		m_buttonReady.setString(_("UPDATING..."));
+	else
+		m_buttonReady.setString(m_ready ? _("CANCEL READY") : _("READY"));
+	m_readyCount = static_cast<unsigned int>(m_readyPlayers.size());
+	m_readyCountText.setString(_("%d/%d Ready", static_cast<int>(m_readyCount), static_cast<int>(m_players.size())));
+	m_readyCountText.setPosition(16.f, 10.f);
 
 	m_scoreBoard.update(delta);
 
@@ -246,7 +393,14 @@ bool PlayState::update(float delta)
 
 bool PlayState::processEvent(const cpp3ds::Event& event)
 {
-	if (m_mode == Mode::Guess || m_mode == Mode::Wait)
+	if (m_mode == Mode::Wait || m_mode == Mode::Spectate) {
+		if (!m_buttonReady.processEvent(event))
+			return false;
+		if (m_mode == Mode::Wait && m_isHost && !m_isGlobal && !m_buttonStartRound.processEvent(event))
+			return false;
+	}
+
+	if (m_mode == Mode::Guess)
 	{
 		if (!m_keyboard.processEvents(event))
 			return false;
@@ -276,6 +430,7 @@ bool PlayState::processEvent(const cpp3ds::Event& event)
 				const cpp3ds::Vector2f p = m_board.getInverseTransform().transformPoint(event.touch.x, event.touch.y);
 				m_board.endLine();
 				getContext().client.sendDrawEndline(p.x, p.y);
+				GameAudio::playDrawing();
 			}
 		}
 	}
@@ -292,20 +447,6 @@ bool PlayState::processEvent(const cpp3ds::Event& event)
 			case cpp3ds::Keyboard::Y:
 				m_scoreBoard.show();
 				return false;
-			case cpp3ds::Keyboard::R:
-			case cpp3ds::Keyboard::L: {
-				bool hasHeadphones = false;
-#ifdef EMULATION
-				hasHeadphones = true;
-#else
-				DSP_GetHeadphoneStatus(&hasHeadphones);
-#endif
-				if (m_mode != Mode::Draw && hasHeadphones && m_recorder.start(cpp3ds::SampleRate_8180)) {
-					m_isRecording = true;
-					std::cout << "start recording..." << std::endl;
-				}
-				return false;
-			}
 			case cpp3ds::Keyboard::Start:
 				requestStackPush(States::Pause);
 				return false;
@@ -321,12 +462,6 @@ bool PlayState::processEvent(const cpp3ds::Event& event)
 			case cpp3ds::Keyboard::Y:
 				m_scoreBoard.hide();
 				break;
-			case cpp3ds::Keyboard::R:
-			case cpp3ds::Keyboard::L:
-				std::cout << "stop recording..." << std::endl;
-				m_recorder.stop();
-				m_isRecording = false;
-				return false;
 			default:
 				break;
 		}
@@ -348,8 +483,12 @@ void PlayState::changeMode(PlayState::Mode mode)
 		return;
 	}
 
+	m_hideBottomBoardDuringWaitTransition =
+		(m_mode == Mode::Draw && (mode == Mode::Wait || mode == Mode::Spectate));
+
 	auto tweenCallback = [this, mode](TweenEngine::BaseTween* source) {
 		m_mode = mode;
+		m_hideBottomBoardDuringWaitTransition = false;
 		delete m_boardCopy;
 		m_boardCopy = nullptr;
 		if (!m_modeChangeQueue.empty()) {
@@ -375,10 +514,14 @@ void PlayState::changeMode(PlayState::Mode mode)
 			.start(m_tweenManager);
 
 		m_keyboard.setPosition(0.f, 240.f);
-		TweenEngine::Tween::to(m_keyboard, DrawingBoard::POSITION_Y, 1.f)
-			.target(0.f)
-			.ease(TweenEngine::TweenEquations::easeOutCubic)
-			.start(m_tweenManager);
+		// Only reveal the keyboard when this transition is entering Guess.
+		// A completed round returns to Wait and must not briefly show input UI.
+		if (mode == Mode::Guess) {
+			TweenEngine::Tween::to(m_keyboard, DrawingBoard::POSITION_Y, 1.f)
+				.target(0.f)
+				.ease(TweenEngine::TweenEquations::easeOutCubic)
+				.start(m_tweenManager);
+		}
 
 		TweenEngine::Tween::to(m_buttonUndo, gui3ds::Button::COLOR_ALPHA, 0.5f).target(0.f).start(m_tweenManager);
 		TweenEngine::Tween::to(m_buttonUndo, gui3ds::Button::TEXTCOLOR_ALPHA, 0.5f).target(0.f).start(m_tweenManager);
@@ -421,6 +564,16 @@ void PlayState::changeMode(PlayState::Mode mode)
 				.start(m_tweenManager);
 		} else {
 			setTimerPosition(false);
+			if (mode == Mode::Guess) {
+				// Wait/Spectate keeps the keyboard off-screen. Reveal it when a
+				// later round actually enters Guess, regardless of the prior mode.
+				TweenEngine::Tween::to(m_keyboard, DrawingBoard::POSITION_Y, 1.f)
+					.target(0.f)
+					.ease(TweenEngine::TweenEquations::easeOutCubic)
+					.start(m_tweenManager);
+			} else if (mode == Mode::Wait || mode == Mode::Spectate) {
+				m_keyboard.setPosition(0.f, 240.f);
+			}
 			m_mode = mode;
 		}
 	}
@@ -434,24 +587,32 @@ bool PlayState::processNetworkEvent(const NetworkEvent &event)
 {
 	switch (event.type) {
 		case NetworkEvent::PlayerConnected: {
-			if (event.player.name.compare(getContext().name.toAnsiString()) == 0) {
-				if (m_mode == Mode::Spectate) {
-					changeMode(Mode::Wait);
-					requestStackPop();
-				}
+			if (event.player.name.compare(getContext().name.toAnsiString()) == 0 && m_mode == Mode::Spectate) {
+				changeMode(Mode::Wait);
+				// NameSelectState is stacked above PlayState. Dismiss it once
+				// the server acknowledges this player's join.
+				requestStackPop();
 			}
 			Notification::spawn(_("%s joined the game.", event.player.name.c_str()));
 			m_players.emplace(std::piecewise_construct,
 							  std::forward_as_tuple(event.player.name),
 							  std::forward_as_tuple(event.player.name));
+			m_readyPlayers.erase(event.player.name);
+			m_readyCount = static_cast<unsigned int>(m_readyPlayers.size());
 			updatePlayerInfo();
 			break;
 		}
 		case NetworkEvent::PlayerNameCollision:
 			Notification::spawn(_("Name \"%s\" already taken.", event.player.name.c_str()));
+			// NameSelectState is still waiting above PlayState. Replace it with
+			// a fresh input screen so the player can choose another name.
+			requestStackPop();
+			requestStackPush(States::NameSelect);
 			break;
 		case NetworkEvent::PlayerDisconnected: {
 			Notification::spawn(_("%s left the game.", event.player.name.c_str()));
+			m_readyPlayers.erase(event.player.name);
+			m_readyCount = static_cast<unsigned int>(m_readyPlayers.size());
 			m_players.erase(event.player.name);
 			updatePlayerInfo();
 			break;
@@ -485,14 +646,14 @@ bool PlayState::processNetworkEvent(const NetworkEvent &event)
 			break;
 		}
 		case NetworkEvent::RoundStart:
-			if (m_mode != Mode::Spectate) {
-				if (event.round.player.compare(getContext().name.toAnsiString()) == 0) {
-					changeMode(Mode::Draw);
-				} else {
-					changeMode(Mode::Guess);
-				}
-			}
-			Notification::spawn(_("%s is now drawing.", event.round.player.c_str()));
+			GameAudio::playRoundStart();
+			m_startPending = false;
+			m_readyPending = false;
+			if (event.round.player.compare(getContext().name.toAnsiString()) == 0)
+				changeMode(Mode::Draw);
+			else
+				changeMode(Mode::Guess);
+			m_isCountdown = false;
 			m_roundDuration = event.round.time;
 			m_roundDrawer = event.round.player;
 			m_countdownClock.restart();
@@ -500,6 +661,42 @@ bool PlayState::processNetworkEvent(const NetworkEvent &event)
 			m_board.clear();
 			m_board.setColor(cpp3ds::Color::Black);
 			getContext().color = cpp3ds::Color::Black;
+			Notification::spawn(_("%s is now drawing.", event.round.player.c_str()));
+			break;
+		case NetworkEvent::Spectate:
+			changeMode(Mode::Spectate);
+			m_isCountdown = false;
+			m_roundDrawer = event.round.player;
+			m_roundDuration = event.round.time;
+			m_countdownClock.restart();
+			m_roundWord.clear();
+			break;
+		case NetworkEvent::ReadyState:
+			if (event.readyState.ready)
+				m_readyPlayers.insert(event.readyState.name);
+			else
+				m_readyPlayers.erase(event.readyState.name);
+			m_readyCount = static_cast<unsigned int>(m_readyPlayers.size());
+			if (event.readyState.name.compare(getContext().name.toAnsiString()) == 0) {
+				m_ready = event.readyState.ready;
+				m_readyPending = false;
+			}
+			break;
+		case NetworkEvent::HostStatus:
+			m_isHost = event.hostStatus.isHost;
+			m_isGlobal = event.hostStatus.isGlobal;
+			break;
+		case NetworkEvent::RoundCountdown:
+			m_readyPending = false;
+			m_startPending = false;
+			m_roundDuration = event.countdown.value > 0.f ? event.countdown.value : 0.f;
+			m_isCountdown = event.countdown.value > 0.f;
+			m_countdownClock.restart();
+			if (!m_isCountdown) {
+				m_countdownText.setString("");
+				if (m_mode != Mode::Wait && !m_boardCopy)
+					changeMode(Mode::Wait);
+			}
 			break;
 		case NetworkEvent::RoundWord:
 			m_roundWord = event.roundWord;
@@ -508,6 +705,7 @@ bool PlayState::processNetworkEvent(const NetworkEvent &event)
 			                            std::round(235.f - m_roundWordText.getSize().y));
 			break;
 		case NetworkEvent::RoundWin: {
+			GameAudio::playRoundStart();
 			Notification::spawn(_("%s guessed the word: %s", event.round.player.c_str(), m_roundWord.c_str()));
 			auto player = m_players.find(event.round.player);
 			if (player != m_players.end())
@@ -516,47 +714,54 @@ bool PlayState::processNetworkEvent(const NetworkEvent &event)
 			if (player != m_players.end())
 				player->second.player.incrementScore();
 			updatePlayerInfo();
-			if (m_mode != Mode::Spectate) {
-				changeMode(Mode::Wait);
-			}
+			m_roundDuration = 0.f;
+			m_isCountdown = false;
+			m_countdownText.setString("");
+			m_readyPending = false;
+			m_startPending = false;
+			changeMode(Mode::Wait);
 			break;
 		}
 		case NetworkEvent::RoundFail:
 			Notification::spawn(_("Round ended."));
 			Notification::spawn(_("Word was: %s", m_roundWord.c_str()));
-			if (m_mode != Mode::Spectate) {
-				changeMode(Mode::Wait);
-			}
+			m_roundDuration = 0.f;
+			m_isCountdown = false;
+			m_countdownText.setString("");
+			m_readyPending = false;
+			m_startPending = false;
+			changeMode(Mode::Wait);
 			break;
 		case NetworkEvent::RoundPass:
 			Notification::spawn(_("%s passed.", m_roundDrawer.c_str()));
 			Notification::spawn(_("Word was: %s", m_roundWord.c_str()));
-			if (m_mode != Mode::Spectate)
-				changeMode(Mode::Wait);
+			m_roundDuration = 0.f;
+			m_isCountdown = false;
+			m_countdownText.setString("");
+			m_readyPending = false;
+			m_startPending = false;
+			changeMode(Mode::Wait);
 			break;
 		case NetworkEvent::RoundTimeout:
-			Notification::spawn(_("Round ended due to inactivity."));
+			Notification::spawn(_("Round ended."));
 			Notification::spawn(_("Word was: %s", m_roundWord.c_str()));
-			if (m_mode != Mode::Spectate)
-				changeMode(Mode::Wait);
+			m_roundDuration = 0.f;
+			m_isCountdown = false;
+			m_countdownText.setString("");
+			m_readyPending = false;
+			m_startPending = false;
+			changeMode(Mode::Wait);
 			break;
 		case NetworkEvent::WaitForPlayers:
+			m_startPending = false;
 			if (m_mode == Mode::Spectate)
 				break;
 			changeMode(Mode::Wait);
-			Notification::spawn(_("Game suspended until there are %d players.", static_cast<int>(event.wait.value)));
+			Notification::spawn(_("At least %d players must be ready.", static_cast<int>(event.wait.value)));
 			break;
-		case NetworkEvent::VoiceData:
-		case NetworkEvent::VoiceEnd: {
-			if (cpp3ds::Keyboard::isKeyDown(cpp3ds::Keyboard::DPadDown) || event.voice.player != getContext().name) {
-				auto player = m_players.find(event.voice.player);
-				if (player != m_players.end())
-					player->second.voiceStream.processEvent(event);
-			}
-			if (event.voice.data)
-				delete event.voice.data;
+		case NetworkEvent::DrawData:
+			m_board.clear();
 			break;
-		}
 		case NetworkEvent::DrawUndo:
 			if (m_mode != Draw)
 				m_board.undo();
@@ -570,8 +775,10 @@ bool PlayState::processNetworkEvent(const NetworkEvent &event)
 				m_board.addPoint(event.draw.x, event.draw.y);
 			break;
 		case NetworkEvent::DrawEndline:
-			if (m_mode != Draw)
+			if (m_mode != Draw) {
 				m_board.endLine();
+				GameAudio::playDrawing();
+			}
 			break;
 		case NetworkEvent::DrawColor:
 			if (m_mode != Draw)
@@ -595,6 +802,7 @@ void PlayState::updatePlayerInfo()
 	for (auto& player : m_players) {
 		m_scoreBoard.addText(_("%d\t%s", player.second.player.getScore(), player.second.player.getName().c_str()));
 	}
+	updatePersonalScore();
 
 	// Update speech bubble positioning
 	int i = 0;
@@ -611,6 +819,26 @@ void PlayState::updatePlayerInfo()
 			player.second.bubble.setPosition(400, y * i - 10);
 		}
 		i++;
+	}
+}
+
+
+void PlayState::updatePersonalScore()
+{
+	const std::string localName = getContext().name.toAnsiString();
+	std::map<std::string, PlayerData>::const_iterator player = m_players.find(localName);
+	const unsigned int score = player == m_players.end() ? 0 : player->second.player.getScore();
+	m_personalScoreText.setString(_("%d", static_cast<int>(score)));
+
+	if (score > m_personalBest) {
+		m_personalBest = score;
+		m_personalBestText.setString(_("%d", static_cast<int>(m_personalBest)));
+		std::FILE* file = std::fopen("sdmc:/drawattack-highscore.txt", "w");
+		if (file) {
+			std::fprintf(file, "%u\n", m_personalBest);
+			std::fflush(file);
+			std::fclose(file);
+		}
 	}
 }
 

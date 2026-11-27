@@ -1,6 +1,7 @@
 #ifndef GUI3DS_BUTTON_HPP
 #define GUI3DS_BUTTON_HPP
 
+#include <functional>
 #include <cpp3ds/Graphics/Text.hpp>
 #include <cpp3ds/Graphics/RectangleShape.hpp>
 #include "NinePatch.hpp"
@@ -25,6 +26,8 @@ public:
 	void autoSize();
 	void setContentSize(const cpp3ds::Vector2f& size);
 	void setContentSize(float width, float height);
+	// Set the outer rendered dimensions, accounting for the nine-patch texture.
+	void setSize(float width, float height);
 	const cpp3ds::Vector2f& getContentSize() const;
 	const cpp3ds::Vector2f& getSize() const;
 

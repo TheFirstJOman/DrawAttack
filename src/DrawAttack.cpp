@@ -1,12 +1,19 @@
 #include "DrawAttack.hpp"
+#include "GameAudio.hpp"
+#include "ShutdownDiagnostics.hpp"
 #include "States/TitleState.hpp"
 #include "States/ServerSelectState.hpp"
+#include "States/ServerSourceState.hpp"
+#include "States/ManualServerState.hpp"
+#include "States/RoomHubState.hpp"
 #include "States/PlayState.hpp"
 #include "States/PauseState.hpp"
 #include "States/TransitionMessageState.hpp"
 #include "States/NameSelectState.hpp"
 #include "States/LoadingState.hpp"
 #include "Notification.hpp"
+#include "ServerListItem.hpp"
+#include "SpeechBubble.hpp"
 #include "States/ColorPickerState.hpp"
 
 
@@ -20,8 +27,13 @@ DrawAttack::DrawAttack()
 : m_color(cpp3ds::Color::Black)
 , m_stateStack(State::Context(m_client, m_name, m_data, m_transition, m_color))
 {
+	GameAudio::initialize();
+	GameAudio::startMusic();
 	m_stateStack.registerState<TitleState>(States::Title);
 	m_stateStack.registerState<ServerSelectState>(States::ServerSelect);
+	m_stateStack.registerState<ServerSourceState>(States::ServerSource);
+	m_stateStack.registerState<ManualServerState>(States::ManualServer);
+	m_stateStack.registerState<RoomHubState>(States::RoomHub);
 	m_stateStack.registerState<NameSelectState>(States::NameSelect);
 	m_stateStack.registerState<PlayState>(States::Play);
 	m_stateStack.registerState<PauseState>(States::Pause);
@@ -33,11 +45,29 @@ DrawAttack::DrawAttack()
 
 DrawAttack::~DrawAttack()
 {
-	// Destructor called when game exits
+    shutdownTrace("DRAWATTACK_DTOR_BEGIN");
+    shutdownTrace("CLIENT_SHUTDOWN_BEGIN");
+    m_client.shutdown();
+    shutdownTrace("CLIENT_SHUTDOWN_END");
+    shutdownTrace("GAMEAUDIO_SHUTDOWN_BEGIN");
+    GameAudio::shutdown();
+    shutdownTrace("GAMEAUDIO_SHUTDOWN_END");
+    shutdownTrace("STATESTACK_SHUTDOWN_BEGIN");
+    m_stateStack.shutdown();
+    shutdownTrace("STATESTACK_SHUTDOWN_END");
+    Notification::releaseGraphicsResources();
+    shutdownTrace("NOTIFICATION_RESOURCES_RELEASED");
+    ServerListItem::releaseGraphicsResources();
+    shutdownTrace("SERVERLIST_RESOURCES_RELEASED");
+    SpeechBubble::releaseGraphicsResources();
+    shutdownTrace("DRAWATTACK_DTOR_BODY_END");
 }
 
 void DrawAttack::update(float delta)
 {
+	// APT restore callbacks only request music restart. Process it here after
+	// libctru has completed DSP wakeup and the main loop is running again.
+	GameAudio::processLifecycle();
 	// Need to update before checking if empty
 	m_stateStack.update(delta);
 	if (m_stateStack.isEmpty())

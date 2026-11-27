@@ -14,6 +14,7 @@ public:
 	};
 
 	SpeechBubble();
+	static void releaseGraphicsResources();
 	~SpeechBubble();
 
 	void setSide(Side side);

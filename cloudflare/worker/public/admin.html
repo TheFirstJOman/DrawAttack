@@ -1,0 +1,145 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="robots" content="noindex,nofollow,noarchive">
+  <meta name="theme-color" content="#101827">
+  <title>DrawAttack Control Room</title>
+  <link rel="stylesheet" href="/admin.css">
+  <script src="/admin.js" defer></script>
+</head>
+<body>
+  <div class="grain" aria-hidden="true"></div>
+  <main class="shell">
+    <section id="login" class="login-wrap">
+      <div class="brand-mark">PBJ <span>•</span> DRAWATTACK</div>
+      <div class="login-card">
+        <div class="eyebrow">PRIVATE OPERATIONS</div>
+        <h1>Control Room<span class="coral">.</span></h1>
+        <p class="muted">Sign in with the Worker admin token. This dashboard is private; the page itself contains no operational data until you authenticate.</p>
+        <form id="login-form">
+          <label for="token">Admin token</label>
+          <input id="token" name="token" type="password" autocomplete="current-password" spellcheck="false" placeholder="Paste your Cloudflare Worker secret" required>
+          <button class="button primary" type="submit">Unlock dashboard <span aria-hidden="true">↗</span></button>
+          <p id="login-message" class="message" role="status"></p>
+        </form>
+        <div class="security-note"><span class="lock">◆</span> Token is held in this tab's session storage and sent over HTTPS as a Bearer token.</div>
+      </div>
+      <div class="footer-note">DRAWATTACK CONTROL PLANE <span>·</span> PRIVATE ACCESS</div>
+    </section>
+
+    <section id="dashboard" hidden>
+      <header class="topbar">
+        <div>
+          <div class="brand-mark">PBJ <span>•</span> DRAWATTACK</div>
+          <div class="page-title">Control Room<span class="coral">.</span></div>
+        </div>
+        <div class="top-actions">
+          <div class="live-state"><span class="pulse"></span><span id="connection-label">AUTHENTICATED</span></div>
+          <button id="refresh" class="button subtle" type="button">↻ Refresh</button>
+          <button id="logout" class="button ghost" type="button">Lock</button>
+        </div>
+      </header>
+
+      <div class="toolbar">
+        <div><span class="eyebrow">SYSTEM OVERVIEW</span><span class="last-updated" id="updated">Waiting for telemetry…</span></div>
+        <label class="range-control">Window
+          <select id="range">
+            <option value="24h">24 hours</option>
+            <option value="7d">7 days</option>
+            <option value="30d">30 days</option>
+          </select>
+        </label>
+      </div>
+
+      <div id="dashboard-message" class="banner" role="status" hidden></div>
+
+      <section class="stats-grid" aria-label="Current status">
+        <article class="stat-card feature">
+          <div class="stat-label">GLOBAL PLAYERS</div>
+          <div class="stat-value" id="global-players">—</div>
+          <div class="stat-foot" id="global-ready">Loading live room state</div>
+          <span class="stat-orb orb-coral"></span>
+        </article>
+        <article class="stat-card">
+          <div class="stat-label">ACTIVE CUSTOM ROOMS</div>
+          <div class="stat-value" id="active-rooms">—</div>
+          <div class="stat-foot" id="room-breakdown">Public / private rooms</div>
+        </article>
+        <article class="stat-card">
+          <div class="stat-label">PENDING SUBMISSIONS</div>
+          <div class="stat-value" id="pending-count">—</div>
+          <div class="stat-foot">Community server queue</div>
+        </article>
+        <article class="stat-card">
+          <div class="stat-label">APPROVED SERVERS</div>
+          <div class="stat-value" id="server-count">—</div>
+          <div class="stat-foot" id="server-breakdown">Public directory entries</div>
+        </article>
+      </section>
+
+      <section class="metrics-grid">
+        <article class="panel telemetry-panel">
+          <div class="panel-heading">
+            <div><div class="eyebrow">EDGE ACTIVITY</div><h2>Request traffic</h2></div>
+            <div class="metric-total"><strong id="request-count">—</strong><span>requests</span></div>
+          </div>
+          <div id="traffic-chart" class="traffic-chart" aria-label="Request traffic chart"></div>
+          <div class="chart-legend"><span><i class="legend-request"></i> Requests</span><span><i class="legend-error"></i> Server errors</span></div>
+        </article>
+        <article class="panel reliability-panel">
+          <div class="eyebrow">RELIABILITY</div><h2>Service health</h2>
+          <div class="health-row"><span>Global room</span><strong id="global-phase">—</strong></div>
+          <div class="health-row"><span>5xx responses</span><strong id="server-errors">—</strong></div>
+          <div class="health-row"><span>4xx responses</span><strong id="client-errors">—</strong></div>
+          <div class="health-row"><span>Average edge time</span><strong id="latency">—</strong></div>
+          <div class="health-row"><span>Last request</span><strong id="last-request">—</strong></div>
+        </article>
+      </section>
+
+      <section class="lower-grid">
+        <article class="panel">
+          <div class="panel-heading"><div><div class="eyebrow">HOT PATHS</div><h2>Most-used routes</h2></div></div>
+          <div id="routes-list" class="route-list empty-state">Collecting activity…</div>
+        </article>
+        <article class="panel">
+          <div class="panel-heading"><div><div class="eyebrow">SUBMISSION PIPELINE</div><h2>Review status</h2></div></div>
+          <div id="submission-breakdown" class="submission-breakdown"></div>
+        </article>
+      </section>
+
+      <section class="panel table-panel" id="submissions-panel">
+        <div class="panel-heading wrap-heading">
+          <div><div class="eyebrow">COMMUNITY DIRECTORY</div><h2>Server submissions</h2></div>
+          <label class="filter-control">Show
+            <select id="submission-filter"><option value="pending">Pending review</option><option value="approved">Approved</option><option value="rejected">Rejected</option><option value="all">All submissions</option></select>
+          </label>
+        </div>
+        <div class="table-wrap">
+          <table><thead><tr><th>Server</th><th>Platform</th><th>Client</th><th>Status</th><th>Submitted</th><th>Action</th></tr></thead><tbody id="submissions-body"><tr><td colspan="6" class="empty-state">Loading submissions…</td></tr></tbody></table>
+        </div>
+      </section>
+
+      <section class="panel table-panel">
+        <div class="panel-heading"><div><div class="eyebrow">PUBLISHED DIRECTORY</div><h2>Approved servers</h2></div><span class="table-count" id="directory-label"></span></div>
+        <div class="table-wrap">
+          <table><thead><tr><th>Address</th><th>Source</th><th>Added</th><th>Action</th></tr></thead><tbody id="servers-body"><tr><td colspan="4" class="empty-state">Loading directory…</td></tr></tbody></table>
+        </div>
+      </section>
+
+      <section class="panel table-panel errors-panel">
+        <div class="panel-heading"><div><div class="eyebrow">EXCEPTIONS</div><h2>Recent server errors</h2></div><span class="table-count">HTTP 5xx</span></div>
+        <div class="table-wrap">
+          <table><thead><tr><th>Time</th><th>Route</th><th>Method</th><th>Status</th><th>Time spent</th></tr></thead><tbody id="errors-body"><tr><td colspan="5" class="empty-state">No recorded errors.</td></tr></tbody></table>
+        </div>
+      </section>
+
+      <footer class="dashboard-footer">
+        <div><strong>DRAWATTACK / OPERATIONS</strong><span>Application telemetry is collected by this Worker and retained for 30 days. Historical metrics begin when this dashboard version is deployed.</span></div>
+        <div><a href="https://dash.cloudflare.com/" target="_blank" rel="noopener noreferrer">Cloudflare dashboard ↗</a><span>CPU, billing, bandwidth and Cloudflare edge analytics remain in Cloudflare's own dashboard.</span></div>
+      </footer>
+    </section>
+  </main>
+</body>
+</html>

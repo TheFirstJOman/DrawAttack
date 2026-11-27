@@ -1,4 +1,5 @@
 #include "TitleState.hpp"
+#include "../GUI/DrawAttackTheme.hpp"
 #include <cpp3ds/Window/Window.hpp>
 
 
@@ -10,28 +11,78 @@ TitleState::TitleState(StateStack& stack, Context& context)
 , m_showText(true)
 , m_textEffectTime(0)
 {
-	m_textTitle.setCharacterSize(50);
-	m_textTitle.setStyle(cpp3ds::Text::Bold);
-	m_textTitle.setFillColor(cpp3ds::Color::Black);
-	m_textTitle.setString(_("DrawAttack"));
-	m_textTitle.setPosition(std::floor(200.f - m_textTitle.getLocalBounds().width / 2), 10.f);
+	m_brand.setString(_("PBJ PRESENTS"));
+	m_brand.setCharacterSize(12);
+	m_brand.setStyle(cpp3ds::Text::Bold);
+	m_brand.setFillColor(cpp3ds::Color(35, 126, 137));
+	m_brand.setPosition(30.f, 27.f);
 
-	m_text.setCharacterSize(12);
-	m_text.setFillColor(cpp3ds::Color::Black);
-	m_text.setString(_("Press any key to start. SELECT to exit."));
-	m_text.setPosition(std::floor(200.f - m_text.getLocalBounds().width / 2), 150.f);
+	m_tagline.setString(_("SKETCH  /  GUESS  /  OUTSMART"));
+	m_tagline.setCharacterSize(15);
+	m_tagline.setStyle(cpp3ds::Text::Bold);
+	m_tagline.setFillColor(cpp3ds::Color(62, 91, 112));
+	m_tagline.setPosition(30.f, 139.f);
+
+	m_exitHint.setString(_("SELECT TO EXIT"));
+	m_exitHint.setCharacterSize(10);
+	m_exitHint.setFillColor(cpp3ds::Color(105, 112, 121));
+	m_exitHint.setPosition(30.f, 211.f);
+
+	m_bottomTitle.setString(_("THE QUICK-DRAW PARTY GAME"));
+	m_bottomTitle.setCharacterSize(14);
+	m_bottomTitle.setStyle(cpp3ds::Text::Bold);
+	m_bottomTitle.setFillColor(cpp3ds::Color(255, 232, 142));
+	m_bottomTitle.setPosition(20.f, 36.f);
+
+	m_bottomLine1.setString(_("One player draws. Everyone else guesses."));
+	m_bottomLine1.setCharacterSize(12);
+	m_bottomLine1.setFillColor(cpp3ds::Color(250, 252, 255));
+	m_bottomLine1.setPosition(20.f, 91.f);
+
+	m_bottomLine2.setString(_("Take turns, score points, keep the pencil moving."));
+	m_bottomLine2.setCharacterSize(10);
+	m_bottomLine2.setFillColor(cpp3ds::Color(222, 234, 250));
+	m_bottomLine2.setPosition(20.f, 116.f);
+
+	m_bottomFooter.setString(_("NINTENDO 3DS  +  WEB PLAYTEST"));
+	m_bottomFooter.setCharacterSize(10);
+	m_bottomFooter.setStyle(cpp3ds::Text::Bold);
+	m_bottomFooter.setFillColor(cpp3ds::Color(255, 232, 142));
+	m_bottomFooter.setPosition(20.f, 194.f);
+
+	m_textTitle.setCharacterSize(46);
+	m_textTitle.setStyle(cpp3ds::Text::Bold);
+	m_textTitle.setFillColor(ui::ink());
+	m_textTitle.setString(_("DrawAttack"));
+	m_textTitle.setPosition(std::floor(200.f - m_textTitle.getLocalBounds().width / 2), 82.f);
+
+	m_text.setCharacterSize(14);
+	m_text.setFillColor(ui::coral());
+	m_text.setString(_("PRESS ANY BUTTON TO PLAY"));
+	m_text.setPosition(std::floor(200.f - m_text.getLocalBounds().width / 2), 183.f);
 }
 
 void TitleState::renderTopScreen(cpp3ds::Window& window)
 {
-	window.draw(m_textTitle);
-	if (m_showText)
-		window.draw(m_text);
+    ui::topBase(window);
+    ui::panel(window,22.f,28.f,356.f,184.f,ui::paper(),ui::coral());
+    ui::label(window,"PBJ PRESENTS",39.f,43.f,12,ui::teal(),true);
+    ui::rect(window,39.f,67.f,72.f,3.f,ui::gold());
+    window.draw(m_textTitle);
+    ui::label(window,"SKETCH  /  GUESS  /  OUTSMART",40.f,145.f,13,ui::muted(),true);
+    if (m_showText) window.draw(m_text);
 }
 
 void TitleState::renderBottomScreen(cpp3ds::Window& window)
 {
-	// Nothing
+    ui::bottomBase(window);
+    ui::panel(window,16.f,25.f,288.f,152.f,ui::paper(),ui::teal());
+    ui::label(window,"THE PARTY GAME",34.f,43.f,11,ui::teal(),true);
+    ui::panel(window,34.f,72.f,116.f,54.f,cpp3ds::Color(255,255,255),ui::coral());
+    ui::panel(window,168.f,72.f,116.f,54.f,cpp3ds::Color(255,255,255),ui::gold());
+    ui::label(window,"DRAW",61.f,88.f,20,ui::ink(),true);
+    ui::label(window,"GUESS",191.f,88.f,20,ui::ink(),true);
+    ui::label(window,"SELECT  /  EXIT",102.f,197.f,10,ui::muted(),true);
 }
 
 bool TitleState::update(float delta)
@@ -57,16 +108,8 @@ bool TitleState::processEvent(const cpp3ds::Event& event)
 			return true;
 		}
 
-		if (cpp3ds::Service::isEnabled(cpp3ds::Network) && cpp3ds::Service::isEnabled(cpp3ds::Audio)) {
-			requestStackPop();
-			requestStackPush(States::ServerSelect);
-		} else {
-			if (!cpp3ds::Service::isEnabled(cpp3ds::Network))
-				getContext().transition.message = _("No internet connection.\nConnect to internet and retry.");
-			else if (!cpp3ds::Service::isEnabled(cpp3ds::Audio))
-				getContext().transition.message = _("Audio failed to initialize.\nMaybe you need DSP firmware dump?");
-			requestStackPush(States::TransitionMessage);
-		}
+		requestStackPop();
+		requestStackPush(States::ServerSource);
 	}
 
 	return true;

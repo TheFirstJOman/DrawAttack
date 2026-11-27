@@ -7,9 +7,8 @@ ServerConfig::ServerConfig(const std::string &filename)
 : m_name("DrawAttack Server")
 , m_minPlayers(2)
 , m_maxPlayers(16)
-, m_roundDuration(60.f)
+, m_roundDuration(90.f)
 , m_roundIntermission(8.f)
-, m_inactiveTimeout(15.f)
 {
 	tinyxml2::XMLDocument xml;
 	if (xml.LoadFile(filename.c_str()) == tinyxml2::XML_NO_ERROR)
@@ -33,8 +32,6 @@ ServerConfig::ServerConfig(const std::string &filename)
 					settingNode->QueryFloatText(&m_roundDuration);
 				else if (settingName == "round-intermission")
 					settingNode->QueryFloatText(&m_roundIntermission);
-				else if (settingName == "inactive-timeout")
-					settingNode->QueryFloatText(&m_inactiveTimeout);
 				else if (settingName == "language")
 					m_language = settingNode->GetText();
 
@@ -76,11 +73,6 @@ const float ServerConfig::getRoundDuration() const
 const float ServerConfig::getRoundIntermission() const
 {
 	return m_roundIntermission;
-}
-
-const float ServerConfig::getInactiveTimeout() const
-{
-	return m_inactiveTimeout;
 }
 
 } // namespace DrawAttack

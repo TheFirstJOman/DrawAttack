@@ -1,0 +1,367 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="light">
+  <meta name="theme-color" content="#202536">
+  <title>Host a DrawAttack Server | PBJ</title>
+  <style>
+    :root {
+      color-scheme: light;
+      font-family: Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+      color: #202536;
+      background: #202536;
+      font-synthesis: none;
+      text-rendering: optimizeLegibility;
+      --paper: #f4f0e6;
+      --ink: #202536;
+      --muted: #687487;
+      --coral: #ee6954;
+      --teal: #398e88;
+      --gold: #e2ae43;
+      --line: #ddd7ca;
+    }
+    * { box-sizing: border-box; }
+    body { margin: 0; padding: 22px 16px 44px; }
+    a { color: #236c68; text-decoration-thickness: 1px; text-underline-offset: 3px; }
+    a:hover { color: #a33e31; }
+    .page { max-width: 980px; margin: 0 auto; padding: clamp(24px, 5vw, 54px); background: var(--paper); border: 1px solid #d8d1c4; box-shadow: 9px 10px 0 #111725; position: relative; }
+    .page::before { content: ""; position: absolute; width: 112px; height: 13px; top: -1px; left: 50%; transform: translateX(-50%); background: var(--gold); }
+    .topline { display: flex; justify-content: space-between; gap: 16px; align-items: center; flex-wrap: wrap; margin-bottom: 42px; }
+    .brand { color: var(--teal); font-size: .78rem; font-weight: 900; letter-spacing: .19em; text-transform: uppercase; }
+    .topline a { font-size: .88rem; font-weight: 750; }
+    .eyebrow { color: var(--teal); font-size: .78rem; font-weight: 950; letter-spacing: .2em; text-transform: uppercase; }
+    h1 { margin: 15px 0 12px; max-width: 760px; font-size: clamp(2.45rem, 7vw, 4.55rem); line-height: .99; letter-spacing: -.065em; }
+    .lede { max-width: 740px; color: var(--muted); font-size: clamp(1.05rem, 2vw, 1.22rem); line-height: 1.65; }
+    .download-card { display: flex; align-items: center; justify-content: space-between; gap: 20px; margin: 30px 0; padding: 24px; background: #fffdf8; border: 1px solid var(--line); border-left: 6px solid var(--coral); box-shadow: 4px 5px 0 #d8d1c4; }
+    .packages-section { margin: 30px 0 38px; padding: clamp(20px, 4vw, 30px); background: #e9e7de; border: 1px solid var(--line); border-top: 6px solid var(--teal); box-shadow: 4px 5px 0 #d8d1c4; }
+    .packages-heading { display: flex; align-items: end; justify-content: space-between; gap: 14px; flex-wrap: wrap; margin-bottom: 8px; }
+    .packages-heading h2 { margin: 0; font-size: clamp(1.45rem, 3vw, 1.9rem); letter-spacing: -.045em; }
+    .packages-kicker { color: var(--teal); font-size: .7rem; font-weight: 950; letter-spacing: .17em; text-transform: uppercase; }
+    .package-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; margin-top: 18px; }
+    .package-grid .download-card { display: flex; flex-direction: column; align-items: flex-start; justify-content: space-between; gap: 18px; height: 100%; min-width: 0; margin: 0; padding: 20px; }
+    .package-grid .download-card:nth-child(2) { border-left-color: var(--teal); }
+    .package-grid .download { margin-top: auto; }
+    .package-note { margin: 12px 0 0; color: #5a6575; font-size: .9rem; line-height: 1.6; }
+    .package-status { display: inline-flex; align-items: center; gap: 8px; padding: 6px 10px; background: #f7efdc; color: #65583e; border-left: 4px solid var(--gold); font-size: .76rem; font-weight: 900; letter-spacing: .045em; text-transform: uppercase; }
+    .download-card h2 { margin: 0 0 7px; font-size: 1.18rem; }
+    .download-card p { margin: 0; color: var(--muted); line-height: 1.5; }
+    .download { display: inline-block; flex: 0 0 auto; background: var(--coral); color: white; padding: 15px 20px; font-size: .9rem; font-weight: 950; letter-spacing: .08em; text-decoration: none; text-transform: uppercase; box-shadow: 4px 5px 0 #a84c3d; }
+    .download:hover { color: white; background: #db5c48; }
+    .transport { margin: 32px 0; padding: 23px 25px; background: #e9e7de; border: 1px solid var(--line); }
+    .transport h2 { margin: 0 0 12px; font-size: 1.15rem; }
+    .transport p { margin: 9px 0; color: #4f5b6c; line-height: 1.62; }
+    .transport strong { color: var(--ink); }
+    .pill { display: inline-block; padding: 3px 8px; border-radius: 3px; background: #d7e9e5; color: #24625d; font: 750 .76rem ui-monospace, SFMono-Regular, Menlo, monospace; }
+    h2.section-title { margin: 42px 0 10px; font-size: 1.65rem; letter-spacing: -.035em; }
+    .section-intro { color: var(--muted); line-height: 1.6; }
+    .os-tabs { margin: 24px 0 0; padding: 0; border: 0; min-width: 0; }
+    .os-tabs legend { margin-bottom: 12px; font-weight: 950; font-size: .79rem; letter-spacing: .15em; text-transform: uppercase; }
+    .os-tabs input { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; clip-path: inset(50%); }
+    .os-tabs label { display: inline-block; margin: 0 7px 8px 0; padding: 13px 20px; border: 1px solid #cfc8bb; background: #fffdf8; color: #5c6677; cursor: pointer; font-weight: 900; letter-spacing: .06em; }
+    .os-tabs input:checked + label { color: white; background: var(--ink); border-color: var(--ink); box-shadow: 3px 4px 0 var(--teal); }
+    .os-tabs input:focus-visible + label { outline: 3px solid var(--gold); outline-offset: 3px; }
+    .panels { margin-top: 20px; }
+    .panel { display: none; padding: clamp(20px, 4vw, 32px); background: #fffdf8; border: 1px solid var(--line); }
+    #os-macos:checked ~ .panels #panel-macos,
+    #os-windows:checked ~ .panels #panel-windows,
+    #os-linux:checked ~ .panels #panel-linux { display: block; }
+    .panel h3 { margin: 0 0 10px; font-size: 1.5rem; letter-spacing: -.035em; }
+    .panel .summary { margin: 0 0 22px; color: var(--muted); line-height: 1.6; }
+    .step { margin: 22px 0; }
+    .step h4 { margin: 0 0 8px; font-size: 1rem; }
+    .step p, .step li { color: #596476; line-height: 1.62; }
+    .step p { margin: 7px 0; }
+    .step ol, .step ul { padding-left: 1.35rem; }
+    pre { margin: 11px 0; padding: 16px 18px; overflow-x: auto; white-space: pre; background: #202536; color: #f5f2e9; border-left: 4px solid var(--teal); border-radius: 2px; font: .85rem/1.65 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; }
+    code { padding: .1em .33em; background: #ece8de; color: #283348; border-radius: 3px; font: .9em ui-monospace, SFMono-Regular, Menlo, monospace; }
+    pre code { padding: 0; background: transparent; color: inherit; }
+    .note { margin: 18px 0; padding: 14px 16px; background: #f7efdc; border-left: 4px solid var(--gold); color: #5d543f; line-height: 1.6; }
+    .danger { background: #fae8e3; border-left-color: var(--coral); color: #704238; }
+    .links { display: flex; flex-wrap: wrap; gap: 9px 18px; margin: 10px 0; }
+    .links a { font-size: .9rem; font-weight: 750; }
+    .post-setup { margin-top: 34px; padding-top: 25px; border-top: 2px solid var(--line); }
+    .post-setup h2 { margin: 0 0 10px; font-size: 1.55rem; letter-spacing: -.03em; }
+    .post-setup p, .post-setup li { color: #596476; line-height: 1.65; }
+    .pending { padding: 12px 15px; border-left: 4px solid var(--gold); background: #f7efdc; color: #65583e; line-height: 1.55; }
+    .small { font-size: .9rem; color: var(--muted); }
+    footer { margin-top: 34px; padding-top: 16px; border-top: 1px solid var(--line); color: #8a8d91; font-size: .72rem; font-weight: 850; letter-spacing: .13em; text-transform: uppercase; display: flex; justify-content: space-between; flex-wrap: wrap; gap: 8px; }
+    @media (max-width: 620px) {
+      body { padding: 12px 9px 30px; }
+      .page { padding: 27px 19px; box-shadow: 4px 5px 0 #111725; }
+      .topline { margin-bottom: 30px; }
+      .download-card { align-items: stretch; flex-direction: column; }
+      .package-grid { grid-template-columns: 1fr; }
+      .package-grid .download-card { height: auto; }
+      .download { text-align: center; }
+      .os-tabs label { padding: 11px 13px; margin-right: 3px; }
+      pre { font-size: .77rem; padding: 13px; }
+    }
+  </style>
+</head>
+<body>
+<main class="page">
+  <div class="topline">
+    <div class="brand">Programs By Josh · DrawAttack</div>
+    <a href="https://drawattack.programsbyjosh.ca/">← Back to DrawAttack</a>
+  </div>
+
+  <div class="eyebrow">SELF-HOSTING GUIDE / VERSION 0.5.1</div>
+  <h1>Your room.<br>Your machine.</h1>
+  <p class="lede">Run a DrawAttack server on macOS, Windows, or Linux. This source kit builds the same legacy game server on all three platforms and keeps the DrawAttack 1.4 network protocol, so Nintendo 3DS clients can join it.</p>
+
+  <section class="packages-section" aria-labelledby="packages-title">
+    <div class="packages-heading">
+      <div>
+        <div class="packages-kicker">DOWNLOADS / GET STARTED</div>
+        <h2 id="packages-title">Prebuilt Server Packages</h2>
+      </div>
+      <span class="package-status">Source + bridge available</span>
+    </div>
+    <p class="package-note">No precompiled native server binary is published yet. The cross-platform source kit below builds the server on macOS, Windows, or Linux. The optional WebSocket bridge lets browser players connect to that raw-TCP server.</p>
+    <div class="package-grid">
+      <section class="download-card" aria-label="Download source kit">
+        <div>
+          <h2>DrawAttack Server Source v0.4.0</h2>
+          <p>One source archive for all three operating systems · SFML 2.x · CMake · no 3DS SDK required</p>
+        </div>
+        <a class="download" href="/downloads/DrawAttack-Server-Source-v0.4.0.zip" download>Download source kit ↗</a>
+      </section>
+      <section class="download-card" aria-label="Download self-hosted WebSocket bridge">
+        <div>
+          <h2>DrawAttack Self-Hosted WebSocket Bridge v0.2.0</h2>
+          <p>Node.js companion · macOS, Windows, and Linux · token-protected · no router port-forward required when using Cloudflare Tunnel</p>
+        </div>
+        <a class="download" href="/downloads/DrawAttack-SelfHosted-WebSocket-Bridge-v0.2.0.zip" download>Download bridge ↗</a>
+      </section>
+    </div>
+    <!-- SERVER_DOWNLOAD_LINK -->
+  </section>
+
+
+  <section class="transport" aria-labelledby="transport-title">
+    <h2 id="transport-title">First, choose the right kind of room</h2>
+    <p><strong>Where things live:</strong> this setup guide and the project directory are on <code>drawattack.programsbyjosh.ca</code>. The existing browser client stays on <a href="https://online.drawattack.programsbyjosh.ca/">online.drawattack.programsbyjosh.ca</a>; its global WebSocket room remains at <code>wss://online.drawattack.programsbyjosh.ca/game</code>.</p>
+    <p><strong>PBJ Global</strong> runs on Cloudflare Durable Objects and uses <span class="pill">WSS / TLS · port 443</span>. The browser player at <a href="https://online.drawattack.programsbyjosh.ca/">Play in Browser</a> connects to this room. The 3DS can also join it.</p>
+    <p><strong>A self-hosted server</strong> from this download uses <span class="pill">raw TCP · port 5000 by default</span>. It is for 3DS clients connecting by hostname or LAN address. It is <strong>not</strong> a WebSocket server.</p>
+    <p class="note danger"><strong>Important:</strong> a browser cannot connect directly to <code>192.168.x.x:5000</code> or another raw TCP address. Typing that into the browser client's socket field will not work. The browser client remains hosted at <code>online.drawattack.programsbyjosh.ca</code> and Global play continues to use <code>wss://online.drawattack.programsbyjosh.ca/game</code>. To connect a browser to a self-hosted TCP room, use the optional WebSocket-to-TCP bridge instructions below.</p>
+  </section>
+
+  <h2 class="section-title">Install and run the server</h2>
+  <p class="section-intro">Select your operating system. Follow the steps in order. The build scripts compile the server, run a packet-compatibility smoke test, and place the executable in the platform's build folder.</p>
+
+  <fieldset class="os-tabs" role="radiogroup" aria-label="Choose your operating system">
+    <legend>Choose your operating system</legend>
+    <input type="radio" name="os" id="os-macos" checked aria-controls="panel-macos">
+    <label for="os-macos">macOS</label>
+    <input type="radio" name="os" id="os-windows" aria-controls="panel-windows">
+    <label for="os-windows">Windows 10 / 11</label>
+    <input type="radio" name="os" id="os-linux" aria-controls="panel-linux">
+    <label for="os-linux">Linux</label>
+
+    <div class="panels">
+      <section class="panel" id="panel-macos" aria-labelledby="macos-title">
+        <h3 id="macos-title">macOS · Apple Silicon and Intel</h3>
+        <p class="summary">Supported on Apple Silicon and Intel Macs. Homebrew installs the required CMake and SFML 2.x libraries. Use the versioned <code>sfml@2</code> formula, not the unversioned SFML 3 package.</p>
+        <div class="links">
+          <a href="https://brew.sh/" target="_blank" rel="noopener noreferrer">Homebrew installer ↗</a>
+          <a href="https://formulae.brew.sh/formula/sfml%402" target="_blank" rel="noopener noreferrer">Homebrew SFML 2 formula ↗</a>
+          <a href="https://cmake.org/download/" target="_blank" rel="noopener noreferrer">CMake downloads ↗</a>
+          <a href="https://www.sfml-dev.org/download/sfml/2.6.2/" target="_blank" rel="noopener noreferrer">SFML 2.6.2 releases ↗</a>
+        </div>
+        <div class="step">
+          <h4>1. Install Homebrew, if it is not already installed</h4>
+          <p>Homebrew is the package manager used by the build script to locate SFML 2. It is not the same thing as the macOS App Store.</p>
+          <p>Open Terminal and follow the installer at <a href="https://brew.sh/" target="_blank" rel="noopener noreferrer">brew.sh</a>. When the installer finishes, follow any final instructions it prints to add <code>brew</code> to your shell's PATH.</p>
+        </div>
+        <div class="step">
+          <h4>2. Install the build tools and networking library</h4>
+          <p>In Terminal, install CMake and SFML 2.x:</p>
+          <pre><code>brew install cmake sfml@2</code></pre>
+          <p>Do not substitute <code>brew install sfml</code>: the current unversioned formula is SFML 3.x, which this compatibility build does not use.</p>
+        </div>
+        <div class="step">
+          <h4>3. Download and extract the server source</h4>
+          <p>Use the Download source kit button above. Safari normally saves it to <code>~/Downloads</code>. Then run:</p>
+          <pre><code>cd "$HOME/Downloads"
+unzip -o DrawAttack-Server-Source-v0.4.0.zip
+cd DrawAttack-Server-Source-v0.4.0</code></pre>
+          <p>Keep the extracted folder together. It contains the source, configuration, word list, and the build/run scripts.</p>
+        </div>
+        <div class="step">
+          <h4>4. Build and run the protocol test</h4>
+          <pre><code>./build-macos.sh</code></pre>
+          <p>The script configures CMake, compiles the server, builds the protocol smoke-test program, and runs CTest. A successful build ends with <code>100% tests passed</code> and reports the executable path.</p>
+        </div>
+        <div class="step">
+          <h4>5. Start the server</h4>
+          <pre><code>./run-macos.sh</code></pre>
+          <p>This listens on TCP port <code>5000</code>. Choose a different port if another macOS service is already using it:</p>
+          <pre><code>./run-macos.sh 5001</code></pre>
+          <p>To inspect a port conflict, use:</p>
+          <pre><code>lsof -nP -iTCP:5000 -sTCP:LISTEN</code></pre>
+          <p>Allow incoming connections if macOS asks whether to permit the server through the firewall.</p>
+        </div>
+        <div class="note"><strong>Find your Mac's LAN address:</strong> on Wi-Fi, try <code>ipconfig getifaddr en0</code>. A 3DS on the same home network can then connect to <code>MAC-LAN-IP:5000</code> (or the alternate port you selected).</div>
+      </section>
+
+      <section class="panel" id="panel-windows" aria-labelledby="windows-title">
+        <h3 id="windows-title">Windows 10 / 11 · Visual Studio 2022 x64</h3>
+        <p class="summary">The Windows build uses Microsoft's Visual C++ compiler and the matching SFML 2.6.2 package. Choose the 64-bit Visual C++ 17 (2022) download. Do not mix the Visual Studio package with MinGW binaries.</p>
+        <div class="links">
+          <a href="https://learn.microsoft.com/en-us/visualstudio/releases/2022/release-history" target="_blank" rel="noopener noreferrer">Visual Studio 2022 v17.14 Community installer ↗</a>
+          <a href="https://www.sfml-dev.org/download/sfml/2.6.2/" target="_blank" rel="noopener noreferrer">SFML 2.6.2 downloads ↗</a>
+          <a href="https://cmake.org/download/" target="_blank" rel="noopener noreferrer">CMake downloads ↗</a>
+          <a href="https://learn.microsoft.com/en-us/windows/security/operating-system-security/network-security/windows-firewall/" target="_blank" rel="noopener noreferrer">Windows Firewall documentation ↗</a>
+        </div>
+        <div class="step">
+          <h4>1. Install Visual Studio 2022</h4>
+          <p>Download <a href="https://learn.microsoft.com/en-us/visualstudio/releases/2022/release-history" target="_blank" rel="noopener noreferrer">Visual Studio 2022 Community</a>. In the Visual Studio Installer, select the <strong>Desktop development with C++</strong> workload. Ensure the MSVC x64/x86 build tools and CMake tools for Windows are selected.</p>
+          <p>After installation, open <strong>Developer PowerShell for VS 2022</strong> from the Start menu. This prepares the compiler and build environment.</p>
+        </div>
+        <div class="step">
+          <h4>2. Download the matching SFML package</h4>
+          <p>From the official <a href="https://www.sfml-dev.org/download/sfml/2.6.2/" target="_blank" rel="noopener noreferrer">SFML 2.6.2 download page</a>, download the <strong>Visual C++ 17 (2022), 64-bit</strong> package. Extract it to:</p>
+          <pre><code>C:\Libraries\SFML-2.6.2</code></pre>
+          <p>Check that this file exists: <code>C:\Libraries\SFML-2.6.2\lib\cmake\SFML\SFMLConfig.cmake</code>.</p>
+        </div>
+        <div class="step">
+          <h4>3. Download and extract the DrawAttack source</h4>
+          <p>Download the source kit above. In PowerShell, extract it into your Downloads folder and enter the project directory:</p>
+          <pre><code>Expand-Archive -LiteralPath "$HOME\Downloads\DrawAttack-Server-Source-v0.4.0.zip" `
+  -DestinationPath "$HOME\Downloads" -Force
+Set-Location "$HOME\Downloads\DrawAttack-Server-Source-v0.4.0"</code></pre>
+        </div>
+        <div class="step">
+          <h4>4. Point CMake at SFML and build</h4>
+          <p>In the same Developer PowerShell window, set the SFML directory and run the supplied build script:</p>
+          <pre><code>$env:SFML_ROOT = "C:\Libraries\SFML-2.6.2"
+.\build-windows.ps1</code></pre>
+          <p>The script configures an x64 Release build, compiles the executable, and runs the protocol smoke test. The resulting program is <code>build-windows\bin\DrawAttack-server.exe</code>.</p>
+        </div>
+        <div class="step">
+          <h4>5. Start the server</h4>
+          <pre><code>.\run-windows.bat</code></pre>
+          <p>The default is TCP port <code>5000</code>. Use another port by passing it after the script name:</p>
+          <pre><code>.\run-windows.bat 5001</code></pre>
+          <p>To allow other devices to connect, create an inbound TCP firewall rule from an elevated PowerShell window. Change <code>5000</code> if you selected a different port:</p>
+          <pre><code>New-NetFirewallRule -DisplayName "DrawAttack Server TCP 5000" `
+  -Direction Inbound -Action Allow -Protocol TCP -LocalPort 5000</code></pre>
+        </div>
+        <div class="note"><strong>Find your PC's LAN address:</strong> run <code>ipconfig</code> and look for the IPv4 address under the active Wi-Fi or Ethernet adapter. A 3DS on the same network connects to <code>PC-LAN-IP:5000</code>.</div>
+      </section>
+
+      <section class="panel" id="panel-linux" aria-labelledby="linux-title">
+        <h3 id="linux-title">Linux · Debian, Ubuntu, and compatible distributions</h3>
+        <p class="summary">The Linux build uses your distribution's C++ compiler, CMake, and SFML 2.x development package. The supplied build script creates a Release executable and runs the same packet-compatibility test.</p>
+        <div class="links">
+          <a href="https://cmake.org/download/" target="_blank" rel="noopener noreferrer">CMake downloads ↗</a>
+          <a href="https://www.sfml-dev.org/download/sfml/2.6.2/" target="_blank" rel="noopener noreferrer">SFML 2.6.2 releases ↗</a>
+          <a href="https://packages.debian.org/stable/libsfml-dev" target="_blank" rel="noopener noreferrer">Debian SFML package ↗</a>
+          <a href="https://packages.ubuntu.com/noble/libsfml-dev" target="_blank" rel="noopener noreferrer">Ubuntu 24.04 SFML package ↗</a>
+          <a href="https://packages.fedoraproject.org/pkgs/SFML/SFML-devel/" target="_blank" rel="noopener noreferrer">Fedora SFML development package ↗</a>
+        </div>
+        <div class="step">
+          <h4>1. Install the compiler, CMake, and SFML</h4>
+          <p>On Debian or Ubuntu, open a terminal and run:</p>
+          <pre><code>sudo apt update
+sudo apt install build-essential cmake libsfml-dev unzip</code></pre>
+          <p>The package must provide SFML 2.x (2.5 or newer, but below 3.0). Debian stable ships SFML 2.6.2; Ubuntu 24.04 ships 2.6.1, both supported by this source kit.</p>
+          <p>On Fedora, install the C++ toolchain, CMake, and SFML development package with DNF. Verify that the package selected is SFML 2.x rather than SFML 3.x.</p>
+          <pre><code>sudo dnf install gcc-c++ cmake SFML-devel</code></pre>
+        </div>
+        <div class="step">
+          <h4>2. Download and extract the source kit</h4>
+          <p>Download the ZIP from the button above. In a terminal:</p>
+          <pre><code>cd "$HOME/Downloads"
+unzip -o DrawAttack-Server-Source-v0.4.0.zip
+cd DrawAttack-Server-Source-v0.4.0</code></pre>
+        </div>
+        <div class="step">
+          <h4>3. Build and run the compatibility test</h4>
+          <pre><code>./build-linux.sh</code></pre>
+          <p>The build script invokes CMake, compiles <code>DrawAttack-server</code>, and runs CTest. The executable is placed in <code>build-linux/bin/</code>.</p>
+        </div>
+        <div class="step">
+          <h4>4. Start the server</h4>
+          <pre><code>./run-linux.sh</code></pre>
+          <p>It listens on TCP port <code>5000</code> by default. Use another port when needed:</p>
+          <pre><code>./run-linux.sh 5001</code></pre>
+          <p>On Ubuntu with UFW enabled, permit the selected TCP port. For the default port:</p>
+          <pre><code>sudo ufw allow 5000/tcp</code></pre>
+          <p>On systems using firewalld, use the matching port and reload the firewall:</p>
+          <pre><code>sudo firewall-cmd --permanent --add-port=5000/tcp
+sudo firewall-cmd --reload</code></pre>
+        </div>
+        <div class="note"><strong>Find your host's LAN address:</strong> run <code>hostname -I</code> and use the address on the same local network as your 3DS, followed by the server port.</div>
+      </section>
+    </div>
+  </fieldset>
+
+  <section class="transport" aria-labelledby="browser-bridge-title">
+    <h2 id="browser-bridge-title">Let the browser join your self-hosted room</h2>
+    <p>A standard browser cannot open the desktop server's raw TCP socket. The optional bridge runs beside the desktop server and translates between the browser's secure WebSocket connection and DrawAttack's existing TCP packet protocol.</p>
+    <p><strong>This does not replace PBJ Global.</strong> The browser stays at <a href="https://online.drawattack.programsbyjosh.ca/">online.drawattack.programsbyjosh.ca</a>. Global room creation, public rooms, and private-code rooms continue to use the existing PBJ Cloudflare backend. The bridge connects the browser to one self-hosted desktop server process, which is one room.</p>
+    <div class="links">
+      <a href="https://nodejs.org/en/download/" target="_blank" rel="noopener noreferrer">Node.js 26 LTS downloads ↗</a>
+      <a href="https://developers.cloudflare.com/cloudflare-one/connections/connect-networks/downloads/" target="_blank" rel="noopener noreferrer">cloudflared downloads ↗</a>
+      <a href="https://developers.cloudflare.com/tunnel/get-started/quick-tunnels/" target="_blank" rel="noopener noreferrer">Cloudflare Quick Tunnel guide ↗</a>
+      <a href="https://www.npmjs.com/package/ws" target="_blank" rel="noopener noreferrer">ws WebSocket library ↗</a>
+    </div>
+    <p class="small">The bridge package currently declares Node.js 20 as its compatibility floor. Node.js 26 is the current LTS release and is recommended for a fresh installation.</p>
+    <div class="step">
+      <h4>1. Start the desktop server on port 5001</h4>
+      <p>Use the launcher for your operating system. Port 5001 is selected here to avoid common port-5000 conflicts.</p>
+      <pre><code>macOS:   ./run-macos.sh 5001
+Windows: .\run-windows.bat 5001
+Linux:   ./run-linux.sh 5001</code></pre>
+      <p>Leave the server terminal open. Confirm that it reports <code>Started DrawAttack server on port 5001...</code>.</p>
+    </div>
+    <div class="step">
+      <h4>2. Install and start the bridge</h4>
+      <p>Extract the bridge ZIP from the downloads above. Open a second terminal in the extracted <code>DrawAttack-SelfHosted-WebSocket-Bridge-v0.2.0</code> folder and run:</p>
+      <pre><code>npm install
+npm test
+npm start</code></pre>
+      <p>The bridge listens on <code>127.0.0.1:8765</code>, connects only to the local DrawAttack server at <code>127.0.0.1:5001</code>, and prints a fresh access token. Keep this terminal open and treat the token like a password.</p>
+    </div>
+    <div class="step">
+      <h4>3. Start a Cloudflare Quick Tunnel</h4>
+      <p>In a third terminal, run:</p>
+      <pre><code>cloudflared tunnel --url http://127.0.0.1:8765</code></pre>
+      <p>Copy the temporary <code>https://….trycloudflare.com</code> hostname printed by cloudflared. Quick Tunnels last only while the process runs; the hostname changes when restarted.</p>
+    </div>
+    <div class="step">
+      <h4>4. Join from the browser client</h4>
+      <p>Combine the temporary hostname with <code>wss://</code> and the bridge path/token printed in the second terminal:</p>
+      <pre><code>wss://YOUR-TUNNEL.trycloudflare.com/bridge?token=PASTE_THE_BRIDGE_TOKEN</code></pre>
+      <p>Open <a href="https://online.drawattack.programsbyjosh.ca/">the browser client</a>, enter a player name, and paste the complete WSS address into <strong>SERVER SOCKET (ADVANCED)</strong>. The join button changes to <strong>JOIN SELF-HOSTED SERVER</strong>.</p>
+      <p>Keep the desktop server, bridge, and cloudflared terminals running. Restore <code>wss://online.drawattack.programsbyjosh.ca/game</code> in the socket field to return to PBJ Global room browsing and creation.</p>
+    </div>
+    <div class="note danger"><strong>Security:</strong> the bridge binds to loopback, checks the browser origin, and requires a randomly generated high-entropy token. A Quick Tunnel makes the bridge internet-reachable while it runs, so do not share the complete WSS token URL. Stop the tunnel and bridge when finished. Do not expose the raw TCP port directly to the internet.</div>
+  </section>
+
+  <section class="post-setup">
+    <h2>Connect a Nintendo 3DS</h2>
+    <ol>
+      <li>Start the server and leave its terminal window open.</li>
+      <li>Make sure the 3DS and server computer are on the same LAN for local play.</li>
+      <li>In DrawAttack on the 3DS, choose <strong>Enter server manually</strong>.</li>
+      <li>Enter the server computer's LAN IP address followed by a colon and the port, for example <code>192.168.0.2:5001</code>.</li>
+      <li>Select <strong>Connect</strong>. Use <strong>Submit for review</strong> only when you want to request that a reachable public server be listed in the community directory.</li>
+    </ol>
+
+    <h2>Configuration and internet hosting</h2>
+    <p><code>res/server.xml</code> controls the server name, language, player limit, round duration, intermission, and inactivity timeout. <code>res/words.txt</code> contains the game's vocabulary. Keep both files beside the source kit when you run the server; the launcher supplies their paths automatically.</p>
+    <p>For internet play, the host needs a reachable public address, an inbound router port-forward to the server computer, and an inbound firewall rule for the same TCP port. Use a dedicated DNS-only hostname pointing to the public IP. Do not change the Cloudflare Worker Custom Domains used by this DrawAttack website or PBJ Global. Ordinary Cloudflare proxying for websites does not proxy arbitrary game TCP; a TCP proxy service such as Spectrum would be a separate architecture.</p>
+    <div class="note danger"><strong>Security note:</strong> the legacy self-hosted protocol is raw TCP and is not encrypted by the PBJ Global TLS/WebSocket layer. Do not expose it to the public internet unless you understand the router, firewall, and network exposure involved.</div>
+
+    <h2>Browser play</h2>
+    <p>Open <a href="https://online.drawattack.programsbyjosh.ca/">Play in Browser</a> to launch the browser client (the site root redirects to the web app) and join PBJ Global using <code>wss://online.drawattack.programsbyjosh.ca/game</code>. The browser client speaks WebSocket; this downloadable self-hosted server speaks raw TCP. Use the optional WebSocket-to-TCP bridge above when a browser should join this standalone server.</p>
+  </section>
+
+  <footer><span>PBJ PUBLISHING · DRAWATTACK</span><span>DRAW A LINE. START A ROOM.</span></footer>
+</main>
+</body>
+</html>

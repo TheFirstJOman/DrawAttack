@@ -1,4 +1,5 @@
 #include "LoadingState.hpp"
+#include "../GUI/DrawAttackTheme.hpp"
 #include <cpp3ds/Window/Window.hpp>
 
 
@@ -14,12 +15,19 @@ LoadingState::LoadingState(StateStack& stack, Context& context)
 
 void LoadingState::renderTopScreen(cpp3ds::Window& window)
 {
-	window.draw(m_text);
+    ui::topBase(window);
+    ui::panel(window,22.f,42.f,356.f,156.f,ui::paper(),ui::coral());
+    ui::label(window,"ROOM CONNECTION",42.f,59.f,11,ui::teal(),true);
+    ui::label(window,"YOU LEFT THE ROOM",42.f,91.f,25,ui::ink(),true);
+    ui::label(window,"The connection has ended.",42.f,142.f,15,ui::muted());
 }
 
 void LoadingState::renderBottomScreen(cpp3ds::Window& window)
 {
-	// Nothing
+    ui::bottomBase(window);
+    ui::panel(window,16.f,44.f,288.f,142.f,ui::paper(),ui::gold());
+    ui::label(window,"READY FOR ANOTHER ROUND?",34.f,69.f,13,ui::teal(),true);
+    ui::label(window,"Press any button to continue.",34.f,108.f,14,ui::ink());
 }
 
 bool LoadingState::update(float delta)

@@ -1,0 +1,24 @@
+{
+  "name": "pbj-drawattack-directory",
+  "private": true,
+  "version": "0.3.0",
+  "type": "module",
+  "scripts": {
+    "dev": "wrangler dev --config wrangler.toml",
+    "deploy": "wrangler deploy --config wrangler.toml",
+    "db:create": "wrangler d1 create pbj-drawattack --config wrangler.toml",
+    "r2:create": "wrangler r2 bucket create pbj-drawattack-downloads --config wrangler.toml",
+    "db:migrate:local": "wrangler d1 migrations apply pbj-drawattack --local --config wrangler.toml",
+    "db:migrate:remote": "wrangler d1 migrations apply pbj-drawattack --remote --config wrangler.toml",
+    "typecheck": "tsc --noEmit",
+    "test:room": "rm -rf ../.drawattack-room-test && tsc worker/src/game.ts --target ES2022 --module commonjs --moduleResolution node --lib ES2022,DOM --skipLibCheck --outDir ../.drawattack-room-test && node tests/room-smoke.cjs && rm -rf ../.drawattack-room-test",
+    "test:worker": "rm -rf ../.drawattack-worker-test && tsc worker/src/index.ts --target ES2022 --module commonjs --moduleResolution node --lib ES2022,DOM --skipLibCheck --outDir ../.drawattack-worker-test && node tests/worker-smoke.cjs && node tests/admin-dashboard-smoke.cjs && rm -rf ../.drawattack-worker-test",
+    "test:site": "node tests/self-hosted-page-smoke.cjs",
+    "test:webapp-tcp": "node tests/webapp-tcp-smoke.cjs && node --test tests/webapp-connection.test.mjs tests/webapp-connection-layout.test.mjs tests/webapp-manual-address-layout.test.mjs tests/webapp-private-code-layout.test.mjs tests/webapp-selector-runtime.test.mjs tests/webapp-audio.test.mjs",
+    "test:admin": "rm -rf ../.drawattack-worker-test && tsc worker/src/index.ts --target ES2022 --module commonjs --moduleResolution node --lib ES2022,DOM --skipLibCheck --outDir ../.drawattack-worker-test && node tests/admin-dashboard-smoke.cjs && rm -rf ../.drawattack-worker-test"
+  },
+  "devDependencies": {
+    "typescript": "^5.9.3",
+    "wrangler": "^4.0.0"
+  }
+}

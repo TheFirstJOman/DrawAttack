@@ -33,6 +33,17 @@ public:
 		float value;
 	};
 
+	struct ReadyStateEvent {
+		std::string name;
+		bool ready;
+		cpp3ds::Uint8 readyCount;
+	};
+
+	struct HostStatusEvent {
+		bool isHost;
+		bool isGlobal;
+	};
+
 	struct RoundEvent {
 		std::string player;
 		float time;
@@ -41,12 +52,6 @@ public:
 	struct TextEvent {
 		std::string name;
 		cpp3ds::String value;
-	};
-
-	struct VoiceEvent {
-		std::string player;
-		unsigned int dataLength;
-		cpp3ds::Uint8* data;
 	};
 
 	enum EventType {
@@ -75,10 +80,16 @@ public:
 		ServerInfo,
 		DrawColor,
 
-		VoiceData,
-		VoiceEnd,
+		Reserved23 = 23,
+		Reserved24 = 24,
+		SetReady = 25,
+		HostStart = 26,
+		ReadyState = 27,
+		RoundCountdown = 28,
+		Spectate = 29,
+		HostStatus = 30,
 
-		Count
+		Count = 31
 	};
 
 	EventType type;
@@ -90,8 +101,11 @@ public:
 		ServerEvent server;
 		ServerInfoEvent serverInfo;
 		WaitEvent wait;
+		ReadyStateEvent readyState;
+		HostStatusEvent hostStatus;
+		WaitEvent countdown;
+		bool readyValue;
 		RoundEvent round;
-		VoiceEvent voice;
 		std::string roundWord;
 		cpp3ds::Color color;
 //	};
@@ -113,8 +127,6 @@ cpp3ds::Packet& operator >>(cpp3ds::Packet& packet, NetworkEvent::EventType& typ
 cpp3ds::Packet& operator <<(cpp3ds::Packet& packet, const cpp3ds::Color& color);
 cpp3ds::Packet& operator >>(cpp3ds::Packet& packet, cpp3ds::Color& color);
 
-cpp3ds::Packet& operator <<(cpp3ds::Packet& packet, const NetworkEvent::VoiceEvent& event);
-cpp3ds::Packet& operator >>(cpp3ds::Packet& packet, NetworkEvent::VoiceEvent& event);
 
 }
 

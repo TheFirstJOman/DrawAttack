@@ -16,7 +16,6 @@ public:
 	const unsigned int getMaxPlayers() const;
 	const float getRoundDuration() const;
 	const float getRoundIntermission() const;
-	const float getInactiveTimeout() const;
 
 private:
 	std::string m_name;
@@ -26,7 +25,6 @@ private:
 	unsigned int m_maxPlayers;
 	float m_roundDuration;
 	float m_roundIntermission;
-	float m_inactiveTimeout;
 };
 
 } // namespace DrawAttack

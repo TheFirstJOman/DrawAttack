@@ -4,8 +4,9 @@
 #include <cpp3ds/Network.hpp>
 #include <cpp3ds/Graphics/Color.hpp>
 #include "NetworkEvents.hpp"
+#include "PBJWebSocket.hpp"
 
-#define CLIENT_VERSION "1.3"
+#define CLIENT_VERSION "1.4"
 
 namespace DrawAttack {
 
@@ -15,7 +16,11 @@ public:
 	~Client();
 	bool pollPacket(cpp3ds::Packet& packet);
 	cpp3ds::Socket::Status connect(cpp3ds::IpAddress ip, unsigned short port);
+	cpp3ds::Socket::Status connect(const std::string& host, unsigned short port);
+	cpp3ds::Socket::Status connect(const std::string& host, unsigned short port, const std::string& path);
+	const std::string& getConnectionError() const;
 	void disconnect();
+	void shutdown();
 
 	void flushPacket();
 	void setRateLimit(const cpp3ds::Time& time);
@@ -29,12 +34,14 @@ public:
 	void sendClear();
 	void sendPing();
 	void sendRoundPass();
+	void sendReady(bool ready);
+	void sendHostStart();
 	void sendColor(const cpp3ds::Color& color);
 
-	void sendVoiceData(const std::string& name, const char *samples, unsigned int sizeInBytes);
-	void sendVoiceEnd(const std::string& name);
 private:
 	cpp3ds::TcpSocket m_socket;
+	PBJWebSocket m_webSocket;
+	bool m_useWebSocket;
 	cpp3ds::Packet m_packet;
 	cpp3ds::Clock m_rateClock;
 	cpp3ds::Time m_rateLimit;

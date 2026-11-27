@@ -20,8 +20,11 @@ public:
 
 private:
 	cpp3ds::Text m_text;
+	cpp3ds::Text m_loadingTextTop;
+	cpp3ds::Text m_loadingTextBottom;
 	cpp3ds::RectangleShape m_rectangle;
 	util3ds::Keyboard m_keyboard;
+	bool m_submitting;
 };
 
 } // namespace DrawAttack

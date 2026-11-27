@@ -9,12 +9,10 @@
 #include "../Network/Player.hpp"
 #include "../ScoreBoard.hpp"
 #include "../ChatLog.hpp"
-#include "../Network/NetworkSoundStream.hpp"
-#include "../Network/NetworkSoundRecorder.hpp"
-#include <cpp3ds/Audio/SoundBufferRecorder.hpp>
 #include <cpp3ds/Graphics/Sprite.hpp>
 #include <cpp3ds/Graphics/Text.hpp>
 #include <TweenEngine/TweenManager.h>
+#include <set>
 
 namespace DrawAttack {
 
@@ -40,13 +38,13 @@ private:
 		PlayerData(std::string name) : player(name) {}
 		Player player;
 		SpeechBubble bubble;
-		NetworkSoundStream voiceStream;
 	};
 
 	void changeMode(Mode mode);
 	bool processNetworkEvent(const NetworkEvent& event);
 
 	void updatePlayerInfo();
+	void updatePersonalScore();
 	void setTimerPosition(bool top);
 
 	cpp3ds::Texture m_textBackgroundTexture;
@@ -62,13 +60,14 @@ private:
 	std::queue<Mode> m_modeChangeQueue;
 	DrawingBoard  m_board;
 	DrawingBoard *m_boardCopy;
+	bool m_hideBottomBoardDuringWaitTransition;
 
 	TweenEngine::TweenManager m_tweenManager;
 	util3ds::Keyboard         m_keyboard;
 
 	std::map<std::string, PlayerData> m_players;
+	std::set<std::string> m_readyPlayers;
 
-	NetworkSoundRecorder m_recorder;
 
 	cpp3ds::Font    m_iconFont;
 	cpp3ds::Texture m_buttonTexture;
@@ -76,14 +75,26 @@ private:
 	gui3ds::Button  m_buttonUndo;
 	gui3ds::Button  m_buttonColor;
 	gui3ds::Button  m_buttonPass;
+	gui3ds::Button  m_buttonReady;
+	gui3ds::Button  m_buttonStartRound;
+	cpp3ds::Text    m_readyCountText;
+	cpp3ds::Text    m_onlineActionTextTop;
+	cpp3ds::Text    m_onlineActionTextBottom;
+	bool m_ready;
+	bool m_readyPending;
+	bool m_startPending;
+	bool m_isHost;
+	bool m_isGlobal;
+	bool m_isCountdown;
+	unsigned int m_readyCount;
 
+	cpp3ds::Text m_personalScoreText;
+	cpp3ds::Text m_personalBestText;
+	unsigned int m_personalBest;
 	ScoreBoard m_scoreBoard;
 	ChatLog m_chatLog;
 	float m_chatLogVelocity;
 
-	cpp3ds::RectangleShape m_overlayBackground;
-	cpp3ds::Text m_iconMicrophone;
-	bool m_isRecording;
 };
 
 } // namespace DrawAttack

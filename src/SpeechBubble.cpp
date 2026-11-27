@@ -6,6 +6,12 @@ namespace DrawAttack {
 cpp3ds::Texture SpeechBubble::m_textureLeftBubble;
 cpp3ds::Texture SpeechBubble::m_textureRightBubble;
 
+void SpeechBubble::releaseGraphicsResources()
+{
+	m_textureLeftBubble.destroy();
+	m_textureRightBubble.destroy();
+}
+
 SpeechBubble::SpeechBubble()
 : m_visible(false)
 , m_busy(false)

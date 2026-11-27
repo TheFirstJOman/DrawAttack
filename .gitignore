@@ -1,9 +1,40 @@
+# CMake and local build artifacts
 CMakeCache.txt
-CMakeFiles
+CMakeFiles/
 Makefile
 cmake_install.cmake
 install_manifest.txt
-build
-bin
+build/
+bin/
+dist/
+dist-test/
 *.shbin
-.idea
+*.3dsx
+*.cia
+.idea/
+
+# Cloudflare local state and secrets
+cloudflare/.dev.vars
+cloudflare/.wrangler/
+
+# Local Durable Object test output and dependency folders
+.drawattack-room-test/
+testbuild/
+test-room.cjs
+cloudflare/node_modules/
+
+# PBJ local build and backup artifacts
+build-*/
+*.bnr
+.drawattack-*-backup-*/
+
+*.pre-*
+*.bak
+
+# Local dependencies and deployment secrets
+**/node_modules/
+**/.wrangler/
+**/.dev.vars
+**/.env
+**/.env.*
+!**/.env.example

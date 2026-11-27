@@ -18,6 +18,7 @@ public:
 
 	static void update(float delta);
 	static void spawn(cpp3ds::String message);
+	static void releaseGraphicsResources();
 
 	static std::vector<std::unique_ptr<Notification>> notifications;
 

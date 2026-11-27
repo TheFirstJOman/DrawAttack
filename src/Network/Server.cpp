@@ -1,4 +1,6 @@
 #include <fstream>
+#include <algorithm>
+#include <cstdlib>
 #include "Server.hpp"
 #include "NetworkEvents.hpp"
 
@@ -13,6 +15,7 @@ Server::Server(unsigned short port, std::string configFilename, std::string word
 , m_wordFilename(wordFilename)
 , m_mode(Wait)
 , m_currentDrawer(nullptr)
+, m_hostSocket(nullptr)
 {
 	std::ifstream wordFile(wordFilename);
 	std::string line;
@@ -100,30 +103,9 @@ void Server::run() {
 			pingClock.restart();
 		}
 
-		if (m_mode == Play) {
-			if (m_roundClock.getElapsedTime() >= cpp3ds::seconds(m_config.getRoundDuration())) {
-				// Round time ended, nobody won
-				cpp3ds::Packet packet;
-				packet << NetworkEvent::RoundWord << m_currentWord << NetworkEvent::RoundFail;
-				sendToAllSockets(packet);
-				m_roundClock.restart();
-				m_mode = Wait;
-			}
-			if (m_roundTimeoutClock.getElapsedTime() >= cpp3ds::seconds(m_config.getInactiveTimeout())) {
-				// Drawer hasn't been active, so end round
-				cpp3ds::Packet packet;
-				packet << NetworkEvent::RoundWord << m_currentWord << NetworkEvent::RoundTimeout;
-				sendToAllSockets(packet);
-				m_roundClock.restart();
-				m_mode = Wait;
-			}
-		} else if (m_mode == Wait) {
-			if (m_players.size() >= m_config.getMinPlayers()) {
-				if (m_roundClock.getElapsedTime() >= cpp3ds::seconds(m_config.getRoundIntermission())) {
-					Player drawer = getNextDrawer();
-					startRound(drawer, getNextWord(), m_config.getRoundDuration());
-				}
-			}
+		if (m_mode == Play &&
+			m_roundClock.getElapsedTime() >= cpp3ds::seconds(m_config.getRoundDuration())) {
+			endRound(NetworkEvent::RoundFail);
 		}
 	}
 }
@@ -217,10 +199,38 @@ void Server::processSocket(cpp3ds::TcpSocket* socket)
 					}
 					Player player(event.player.name);
 					m_players.emplace(socket, player);
+					if (!m_hostSocket)
+						m_hostSocket = socket;
 					NetworkEvent::eventToPacket(event, packetSend);
 					sendToAllSockets(packetSend);
 					packetSend.clear();
-					if (m_players.size() < m_config.getMinPlayers()) {
+					sendReadyStates();
+					sendHostStatuses();
+					if (m_mode == Play && m_currentDrawer && m_players.count(m_currentDrawer)) {
+						cpp3ds::Packet spectate;
+						float remaining = m_roundDuration - m_roundClock.getElapsedTime().asSeconds();
+						if (remaining < 0.f) remaining = 0.f;
+						spectate << NetworkEvent::Spectate << m_players[m_currentDrawer].getName() << remaining;
+						socket->send(spectate);
+					} else if (m_mode == Wait && m_players.size() < m_config.getMinPlayers()) {
+						sendWaitForPlayers(socket, m_config.getMinPlayers());
+					}
+					break;
+				}
+				case NetworkEvent::SetReady: {
+					if (m_players.find(socket) == m_players.end()) break;
+					if (event.readyValue)
+						m_readyPlayers.insert(socket);
+					else
+						m_readyPlayers.erase(socket);
+					sendReadyStates();
+					break;
+				}
+				case NetworkEvent::HostStart: {
+					if (socket == m_hostSocket && m_mode == Wait && m_readyPlayers.size() >= m_config.getMinPlayers()) {
+						const Player& drawer = getNextDrawer();
+						startRound(drawer, getNextWord(), m_config.getRoundDuration());
+					} else if (socket == m_hostSocket) {
 						sendWaitForPlayers(socket, m_config.getMinPlayers());
 					}
 					break;
@@ -233,49 +243,45 @@ void Server::processSocket(cpp3ds::TcpSocket* socket)
 					std::transform(word.begin(), word.end(), word.begin(), ::tolower);
 					if (word.compare(m_currentWord) == 0) {
 						std::cout << event.text.name << " won!" << std::endl;
-						packetSend << NetworkEvent::RoundWord << word << NetworkEvent::RoundWin << event.text.name;
+						packetSend << NetworkEvent::RoundWord << word << NetworkEvent::RoundWin << event.text.name << 0.f;
 						for (auto& player : m_players) {
 							if (player.second.getName().compare(event.text.name) == 0)
 								player.second.incrementScore();
 							if (player.first == m_currentDrawer)
 								player.second.incrementScore();
 						}
+						packetSend << NetworkEvent::RoundCountdown << 0.f;
+						m_roundDuration = 0.f;
 						m_roundClock.restart();
+						m_roundPlayers.clear();
 						m_mode = Wait;
 					}
 					break;
 				}
-				case NetworkEvent::VoiceData:
-				case NetworkEvent::VoiceEnd:
-					NetworkEvent::eventToPacket(event, packetSend);
-					if (event.voice.data)
-						delete event.voice.data;
-					break;
 				case NetworkEvent::DrawMove:
 				case NetworkEvent::DrawEndline:
 					m_drawDataPacket << event.type << event.draw.x << event.draw.y;
 					NetworkEvent::eventToPacket(event, packetSend);
-					m_roundTimeoutClock.restart();
 					break;
 				case NetworkEvent::DrawClear:
 					clearDrawData();
 					NetworkEvent::eventToPacket(event, packetSend);
-					m_roundTimeoutClock.restart();
 					break;
 				case NetworkEvent::DrawUndo:
 					m_drawDataPacket << event.type;
 					NetworkEvent::eventToPacket(event, packetSend);
-					m_roundTimeoutClock.restart();
 					break;
 				case NetworkEvent::DrawColor:
 					m_drawDataPacket << event.type << event.color;
 					NetworkEvent::eventToPacket(event, packetSend);
-					m_roundTimeoutClock.restart();
 					break;
 				case NetworkEvent::RoundPass:
 					packetSend << NetworkEvent::RoundWord << m_currentWord;
 					NetworkEvent::eventToPacket(event, packetSend);
+					packetSend << NetworkEvent::RoundCountdown << 0.f;
+					m_roundDuration = 0.f;
 					m_roundClock.restart();
+					m_roundPlayers.clear();
 					m_mode = Wait;
 					break;
 				case NetworkEvent::Ping:
@@ -298,49 +304,60 @@ bool Server::validateEvent(cpp3ds::TcpSocket* socket, const NetworkEvent &event)
 {
 	switch (event.type) {
 		case NetworkEvent::PlayerConnected:
-			break;
+		case NetworkEvent::SetReady:
+		case NetworkEvent::HostStart:
+			return true;
+		case NetworkEvent::Text: {
+			auto player = m_players.find(socket);
+			return m_mode == Play && m_roundPlayers.count(socket) && socket != m_currentDrawer &&
+			       player != m_players.end() && player->second.getName() == event.text.name;
+		}
 		case NetworkEvent::RoundPass:
 		case NetworkEvent::DrawMove:
 		case NetworkEvent::DrawEndline:
 		case NetworkEvent::DrawUndo:
 		case NetworkEvent::DrawClear:
 		case NetworkEvent::DrawColor:
-			// Only allow drawer to send these events
-			return (m_currentDrawer == socket && m_mode != Wait);
-		case NetworkEvent::VoiceData:
-		case NetworkEvent::VoiceEnd:
-			// Don't allow drawer to talk
-			return (m_currentDrawer != socket || m_mode == Wait);
+			return (m_currentDrawer == socket && m_mode == Play && m_roundPlayers.count(socket));
+		case NetworkEvent::Reserved23:
+		case NetworkEvent::Reserved24:
+			return false;
 		default:
-			break;
+			return true;
 	}
-
-	// Assume it's good if none of the above checks failed
-	return true;
 }
 
-
-void Server::startRound(Player &drawer, std::string word, float duration)
+void Server::startRound(const Player &drawer, std::string word, float duration)
 {
+	if (m_readyPlayers.size() < m_config.getMinPlayers()) return;
+	m_roundPlayers = m_readyPlayers;
+	m_readyPlayers.clear();
+	sendReadyStates();
 	std::cout << "Starting round. Drawer: " << drawer.getName() << " Word: " << word << std::endl;
 	m_roundDuration = duration;
 	m_currentWord = word;
 	m_mode = Play;
 
-	cpp3ds::Packet packet;
-	packet << NetworkEvent::RoundStart << drawer.getName() << duration;
-	sendToAllSockets(packet);
+	// Clear the previous round for existing spectators as well as participants.
+	cpp3ds::Packet clearBoard;
+	clearBoard << NetworkEvent::DrawData;
+	sendToAllSockets(clearBoard);
 
-	// Send word to the drawer
-	packet.clear();
+	for (auto& player : m_players) {
+		cpp3ds::Packet packet;
+		if (m_roundPlayers.count(player.first))
+			packet << NetworkEvent::RoundStart << drawer.getName() << duration;
+		else
+			packet << NetworkEvent::Spectate << drawer.getName() << duration;
+		player.first->send(packet);
+	}
+
+	cpp3ds::Packet packet;
 	packet << NetworkEvent::RoundWord << word;
 	m_currentDrawer->send(packet);
-
 	m_roundClock.restart();
-	m_roundTimeoutClock.restart();
 	clearDrawData();
 }
-
 
 void Server::sendDrawData(cpp3ds::TcpSocket *socket)
 {
@@ -359,32 +376,45 @@ void Server::removeSocket(cpp3ds::TcpSocket *socket)
 {
 	cpp3ds::Packet packet;
 	std::string name;
+	const bool wasHost = (m_hostSocket == socket);
+	const bool wasDrawer = (m_currentDrawer == socket);
+	const bool wasRoundPlayer = (m_roundPlayers.count(socket) != 0);
 	m_selector.remove(*socket);
-	for (auto i = m_players.begin(); i != m_players.end(); i++)
-		if (i->first == socket) {
-			name = i->second.getName();
-			m_players.erase(i);
-			break;
-		}
-	for (auto i = m_sockets.begin(); i != m_sockets.end(); i++)
+	auto player = m_players.find(socket);
+	if (player != m_players.end()) {
+		name = player->second.getName();
+		m_players.erase(player);
+	}
+	m_readyPlayers.erase(socket);
+	m_roundPlayers.erase(socket);
+	for (auto i = m_sockets.begin(); i != m_sockets.end(); ++i) {
 		if (*i == socket) {
 			m_sockets.erase(i);
 			break;
 		}
+	}
 	delete socket;
 
-	// If name is empty, it was just an idle (spectating) socket
 	if (!name.empty()) {
 		std::cout << "Player disconnected: " << name << std::endl;
 		packet << NetworkEvent::PlayerDisconnected << name;
-		if (m_players.size() < m_config.getMinPlayers()) {
+		if (m_mode == Play && (wasDrawer || (wasRoundPlayer && m_roundPlayers.size() < m_config.getMinPlayers()))) {
+			packet << NetworkEvent::RoundWord << m_currentWord << NetworkEvent::RoundFail << NetworkEvent::RoundCountdown << 0.f;
+			m_roundDuration = 0.f;
+			m_roundPlayers.clear();
 			m_mode = Wait;
-			packet << NetworkEvent::WaitForPlayers << static_cast<float>(m_config.getMinPlayers());
+		}
+		if (wasDrawer)
+			m_currentDrawer = nullptr;
+		if (wasHost) {
+			m_hostSocket = m_players.empty() ? nullptr : m_players.begin()->first;
 		}
 		sendToAllSockets(packet);
+		if (wasHost)
+			sendHostStatuses();
+		sendReadyStates();
 	}
 }
-
 
 void Server::sendWaitForPlayers(cpp3ds::TcpSocket *socket, float playersNeeded)
 {
@@ -396,21 +426,55 @@ void Server::sendWaitForPlayers(cpp3ds::TcpSocket *socket, float playersNeeded)
 
 const Player& Server::getNextDrawer()
 {
+	if (m_readyPlayers.empty())
+		return m_players.begin()->second;
+	auto next = m_readyPlayers.begin();
 	if (m_currentDrawer) {
-		bool found = false;
-		for (auto& player : m_players) {
-			if (found) {
-				m_currentDrawer = player.first;
-				return player.second;
-			}
-			if (player.first == m_currentDrawer)
-				found = true;
-		}
+		auto candidate = m_readyPlayers.upper_bound(m_currentDrawer);
+		if (candidate != m_readyPlayers.end())
+			next = candidate;
 	}
-	m_currentDrawer = m_players.begin()->first;
-	return m_players.begin()->second;
+	m_currentDrawer = *next;
+	return m_players.find(m_currentDrawer)->second;
 }
 
+
+void Server::sendReadyStates()
+{
+	cpp3ds::Uint8 readyCount = static_cast<cpp3ds::Uint8>(std::min<std::size_t>(m_readyPlayers.size(), 255));
+	cpp3ds::Packet packet;
+	for (const auto& player : m_players) {
+		packet << NetworkEvent::ReadyState << player.second.getName()
+		       << static_cast<cpp3ds::Uint8>(m_readyPlayers.count(player.first) ? 1 : 0)
+		       << readyCount;
+	}
+	if (!m_players.empty()) sendToAllSockets(packet);
+}
+
+
+void Server::sendHostStatuses()
+{
+	for (const auto& player : m_players) {
+		cpp3ds::Packet packet;
+		packet << NetworkEvent::HostStatus
+		       << static_cast<cpp3ds::Uint8>(player.first == m_hostSocket ? 1 : 0)
+		       << static_cast<cpp3ds::Uint8>(0);
+		player.first->send(packet);
+	}
+}
+
+
+void Server::endRound(NetworkEvent::EventType result)
+{
+	cpp3ds::Packet packet;
+	packet << NetworkEvent::RoundWord << m_currentWord << result
+	       << NetworkEvent::RoundCountdown << 0.f;
+	sendToAllSockets(packet);
+	m_roundPlayers.clear();
+	m_roundDuration = 0.f;
+	m_roundClock.restart();
+	m_mode = Wait;
+}
 
 std::string Server::getNextWord()
 {

@@ -36,6 +36,7 @@ public:
 	void pushState(States::ID stateID);
 	void popState();
 	void clearStates();
+	void shutdown();
 
 	bool isEmpty() const;
 

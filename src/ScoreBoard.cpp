@@ -7,14 +7,14 @@ namespace DrawAttack {
 ScoreBoard::ScoreBoard()
 : m_visible(false)
 {
-	m_overlay.setContentSize(cpp3ds::Vector2f(400.f, 240.f));
+	m_overlay.setContentSize(cpp3ds::Vector2f(320.f, 240.f));
 	m_overlay.setColor(cpp3ds::Color::Transparent);
 
 	m_texture.loadFromFile("images/button-radius.9.png");
 	setTexture(&m_texture);
-	setContentSize(cpp3ds::Vector2f(300.f, 200.f));
+	setContentSize(cpp3ds::Vector2f(280.f, 200.f));
 	setPadding(0.f, 0.f, 16.f, 16.f);
-	setPosition(50.f, 20.f);
+	setPosition(20.f, 20.f);
 	setColor(cpp3ds::Color::Transparent);
 }
 

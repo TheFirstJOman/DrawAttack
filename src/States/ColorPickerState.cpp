@@ -1,4 +1,5 @@
 #include <cpp3ds/OpenGL.hpp>
+#include "../GUI/DrawAttackTheme.hpp"
 #include "ColorPickerState.hpp"
 
 namespace DrawAttack {
@@ -63,7 +64,11 @@ ColorPickerState::ColorPickerState(StateStack &stack, State::Context &context)
 
 void ColorPickerState::renderTopScreen(cpp3ds::Window &window)
 {
-	// Nothing
+    ui::topBase(window);
+    ui::panel(window,22.f,57.f,356.f,126.f,ui::paper(),ui::teal());
+    ui::label(window,"PICK YOUR PALETTE",42.f,76.f,12,ui::coral(),true);
+    ui::label(window,"Touch a colour to preview it.",42.f,111.f,18,ui::ink(),true);
+    ui::label(window,"Lift your finger to apply.",42.f,145.f,13,ui::muted());
 }
 
 #ifndef EMULATION
@@ -103,6 +108,8 @@ void ColorPickerState::renderBottomScreen(cpp3ds::Window &window)
 {
 	window.draw(m_background);
 	window.draw(m_vertices);
+	ui::rect(window,0.f,0.f,320.f,19.f,ui::paper());
+	ui::label(window,"PALETTE  /  TAP TO APPLY",12.f,3.f,9,ui::ink(),true);
 
 	if (m_position != cpp3ds::Vector2f(0, 0))
 	{
@@ -115,7 +122,7 @@ void ColorPickerState::renderBottomScreen(cpp3ds::Window &window)
 			free(pixels);
 #else
 		{
-			cpp3ds::Uint8* buffer = reinterpret_cast<cpp3ds::Uint8*>(window.getCitroTarget()->renderBuf.colorBuf.data);
+			cpp3ds::Uint8* buffer = reinterpret_cast<cpp3ds::Uint8*>(window.getCitroTarget()->frameBuf.colorBuf);
 			buffer += GetPixelOffset(m_position.y, 320 - m_position.x, 240, 320, 4);
 			cpp3ds::Color color = cpp3ds::Color(buffer[3], buffer[2], buffer[1]);
 #endif

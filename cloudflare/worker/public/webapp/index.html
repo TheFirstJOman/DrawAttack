@@ -1,0 +1,118 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#202536"><title>DrawAttack | PBJ Global</title>
+<link rel="stylesheet" href="/webapp/style.css">
+</head>
+<body>
+<div class="glow glow-a"></div><div class="glow glow-b"></div>
+<main class="shell">
+<header class="topbar">
+  <div class="brand"><span class="mark">DA</span><span><b>DRAWATTACK</b><small>PBJ GLOBAL PLAYTEST</small></span></div>
+  <div class="connection"><i id="liveDot"></i><span id="connectionLabel">NOT CONNECTED</span><button id="soundToggle" class="audio-toggle" type="button" aria-pressed="true" title="Toggle game sounds">SOUND ON</button><span class="version">WEB 0.6</span></div>
+</header>
+<section class="intro" id="intro">
+  <div class="hero">
+    <div class="eyebrow">THE SKETCH-AND-GUESS SHOWDOWN</div>
+    <h1>DRAW<span>&</span><br><em>ATTACK.</em></h1>
+    <p>One player sketches. Everyone else takes a swing at the answer. Fast lines, wild guesses, glorious wrong turns.</p>
+    <div class="room-chip"><b>✳</b><span><small>PBJ GLOBAL ROOM</small><strong>Official public match</strong></span><strong class="count" id="roomCount">0 / 16</strong></div>
+  </div>
+  <section class="join-card" id="connectionCard" aria-labelledby="connectionTitle">
+    <div class="kicker">CHOOSE YOUR CONNECTION</div>
+    <h2 id="connectionTitle">Choose your connection.</h2>
+    <p>Pick where you want to play. Once you're in a room, these options stay out of the way.</p>
+
+    <div class="connection-choice-grid" aria-label="Room connection options">
+      <section class="entry-option global-option" aria-label="Join PBJ Global">
+        <div class="option-kicker">01 / PBJ GLOBAL</div>
+        <label for="playerName">PLAYER NAME</label>
+        <input id="playerName" maxlength="18" value="WebPlayer" placeholder="Pick a name" required autocomplete="nickname">
+        <button class="primary global-join" id="joinGlobalButton" type="button"><span>JOIN PBJ GLOBAL</span><b>↗</b></button>
+      </section>
+
+      <form id="privateJoinForm" class="entry-option code-option">
+        <div class="option-kicker">02 / PRIVATE ROOM</div>
+        <label for="privateRoomCode">JOIN WITH CODE</label>
+        <div class="code-entry"><input id="privateRoomCode" inputmode="numeric" autocomplete="one-time-code" maxlength="4" pattern="[0-9]{4}" placeholder="0000" aria-label="Four digit room code" required><button class="room-action" type="submit">JOIN ↗</button></div>
+      </form>
+    </div>
+
+    <section class="entry-option manual-option" aria-labelledby="manualConnectionTitle">
+      <div class="manual-option-heading">
+        <span class="option-kicker">03 / CUSTOM CONNECTION</span>
+        <strong id="manualConnectionTitle">MANUAL SERVER ADDRESS</strong>
+      </div>
+      <form id="joinForm" class="manual-form">
+        <div class="manual-field">
+          <label for="socketUrl">WEBSOCKET ADDRESS</label>
+          <input id="socketUrl" placeholder="wss://server.example/game" spellcheck="false" autocomplete="url">
+        </div>
+        <button class="room-action manual-connect" type="submit"><span id="joinButtonLabel">CONNECT TO SERVER</span> ↗</button>
+        <p class="connection-help">Use a secure <code>wss://</code> address. A self-hosted TCP server needs the companion WebSocket bridge; a raw host:port address cannot be opened by a browser. <a href="https://drawattack.programsbyjosh.ca/self-hosted" target="_blank" rel="noopener">Self-hosting guide ↗</a></p>
+      </form>
+    </section>
+
+    <div class="selector-error" id="joinError" role="alert" aria-live="polite"></div>
+
+    <section class="room-discovery" aria-label="More room options">
+      <div class="room-directory-head"><b>OPEN PUBLIC ROOMS</b><button id="refreshRoomsButton" type="button">↻ REFRESH</button></div>
+      <div id="publicRoomList" class="public-room-list"><p class="empty">Loading rooms…</p></div>
+      <details class="host-room-details">
+        <summary>＋ CREATE A ROOM</summary>
+        <form id="createRoomForm" class="room-form">
+          <label for="newRoomName">ROOM NAME</label>
+          <input id="newRoomName" maxlength="32" minlength="3" value="Sketch Club" placeholder="Room name" required>
+          <label for="newRoomVisibility">VISIBILITY</label>
+          <select id="newRoomVisibility"><option value="public">Public · listed for everyone</option><option value="private">Private · 4-digit code</option></select>
+          <button class="room-action" type="submit">CREATE AND JOIN ↗</button>
+        </form>
+      </details>
+    </section>
+  </section>
+  <div class="spark">✳</div>
+</section>
+
+<section class="game hidden" id="game">
+ <div class="main-game">
+  <div class="game-head"><div><div class="eyebrow">PBJ GLOBAL / LIVE MATCH</div><h2 id="phaseTitle">WAITING FOR PLAYERS</h2></div><div class="timer" id="timer">--:--</div></div>
+  <div class="stage">
+   <div class="stage-top"><b id="roleBadge">LOBBY</b><span id="drawerLabel">Waiting for the next round</span></div>
+   <div class="board-wrap"><canvas id="board" width="960" height="720"></canvas><div id="canvasEmpty" class="empty-board"><strong>✳</strong><b>THE CANVAS IS YOURS</b><small>The round sketch will appear here.</small></div></div>
+   <div class="stage-bottom"><span id="roundHint">Waiting for the room to fill…</span><b id="wordReveal"></b></div>
+  </div>
+  <div class="tools hidden" id="drawTools">
+   <div id="palette" class="palette">
+    <button class="swatch selected" data-color="#202536" style="--c:#202536" aria-label="Ink"></button>
+    <button class="swatch" data-color="#ee6954" style="--c:#ee6954" aria-label="Coral"></button>
+    <button class="swatch" data-color="#398e88" style="--c:#398e88" aria-label="Teal"></button>
+    <button class="swatch" data-color="#e2ae43" style="--c:#e2ae43" aria-label="Gold"></button>
+    <button class="swatch" data-color="#6178c9" style="--c:#6178c9" aria-label="Blue"></button>
+    <button class="swatch" data-color="#a36eb4" style="--c:#a36eb4" aria-label="Violet"></button>
+   </div>
+   <div class="tool-buttons"><button id="undoButton">↶ UNDO</button><button id="clearButton">⌫ CLEAR</button><button class="pass" id="passButton">PASS ROUND ↗</button></div>
+  </div>
+ </div>
+ <aside class="sidebar">
+  <div class="side-card"><header>PLAYERS <b id="playerCount">0 / 16</b></header><div id="playerList" class="players"><p class="empty">You're first in. Bring a friend.</p></div></div>
+  <div class="round-controls hidden" id="roundControls" aria-live="polite">
+   <button id="readyButton" class="ready-button" type="button">READY FOR NEXT ROUND</button>
+   <button id="startRoundButton" class="start-button hidden" type="button">START ROUND ↗</button>
+   <small id="readyStatus">Ready up to join the next round.</small>
+  </div>
+  <section id="roomInviteCard" class="side-card room-invite hidden" aria-live="polite">
+   <header>ROOM INVITE <b>SHARE</b></header>
+   <div class="room-invite-body"><small>PRIVATE ROOM CODE</small><strong id="roomInviteCode">0000</strong><button id="copyInviteButton" type="button">COPY CODE</button></div>
+  </section>
+  <div class="side-card feed-card"><header>ROUND FEED <b class="live">● LIVE</b></header><div id="feed" class="feed"><p class="empty">The room is open. Waiting for the next sketch…</p></div>
+   <form id="guessForm" class="guess-form"><input id="guessInput" maxlength="64" placeholder="Type your guess…" autocomplete="off" disabled><button id="guessButton" disabled>↗</button></form>
+   <small id="guessHelp">Join the room to get started.</small>
+  </div>
+  <button id="leaveButton" class="leave">← LEAVE ROOM</button>
+ </aside>
+</section>
+<footer><span>UNOFFICIAL PBJ PLAYTEST CLIENT</span><span>DRAW FAST. THINK SIDEWAYS.</span></footer>
+</main>
+<script type="module" src="/webapp/client.js"></script>
+</body></html>

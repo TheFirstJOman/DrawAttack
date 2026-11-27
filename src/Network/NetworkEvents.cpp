@@ -28,25 +28,6 @@ cpp3ds::Packet& operator >>(cpp3ds::Packet& packet, cpp3ds::Color& color)
 	return packet;
 }
 
-cpp3ds::Packet& operator <<(cpp3ds::Packet& packet, const NetworkEvent::VoiceEvent& event)
-{
-	packet << event.player << event.dataLength;
-	packet.append(event.data, event.dataLength);
-	return packet;
-}
-
-cpp3ds::Packet& operator >>(cpp3ds::Packet& packet, NetworkEvent::VoiceEvent& event)
-{
-	packet >> event.player >> event.dataLength;
-	if (event.dataLength > 0)
-	{
-		event.data = new cpp3ds::Uint8[event.dataLength];
-	}
-	else
-		event.data = nullptr;
-	return packet;
-}
-
 bool NetworkEvent::packetToEvent(cpp3ds::Packet& packet, NetworkEvent& event)
 {
 	if (!(packet >> event.type))
@@ -89,26 +70,46 @@ bool NetworkEvent::packetToEvent(cpp3ds::Packet& packet, NetworkEvent& event)
 		case NetworkEvent::WaitForPlayers:
 			packet >> event.wait.value;
 			break;
+		case NetworkEvent::SetReady: {
+			cpp3ds::Uint8 ready;
+			packet >> ready;
+			event.readyValue = ready != 0;
+			break;
+		}
+		case NetworkEvent::ReadyState: {
+			cpp3ds::Uint8 ready;
+			packet >> event.readyState.name >> ready >> event.readyState.readyCount;
+			event.readyState.ready = ready != 0;
+			break;
+		}
+		case NetworkEvent::RoundCountdown:
+			packet >> event.countdown.value;
+			break;
 		case NetworkEvent::RoundWord:
 			packet >> event.roundWord;
 			break;
 		case NetworkEvent::RoundStart:
 		case NetworkEvent::RoundWin:
+		case NetworkEvent::Spectate:
 			packet >> event.round.player >> event.round.time;
 			break;
-		case NetworkEvent::VoiceData:
-		case NetworkEvent::VoiceEnd:
-			packet >> event.voice.player >> event.voice.dataLength;
-			if (event.voice.dataLength > 0)
-			{
-				event.voice.data = new cpp3ds::Uint8[event.voice.dataLength];
-				memcpy(event.voice.data, static_cast<const char*>(packet.getData()) + packet.getDataPosition(), event.voice.dataLength);
-				packet.advance(event.voice.dataLength);
-				cpp3ds::Int16* samples = reinterpret_cast<cpp3ds::Int16*>(event.voice.data);
-			}
-			else
-				event.voice.data = nullptr;
+		case NetworkEvent::HostStatus: {
+			cpp3ds::Uint8 isHost, isGlobal;
+			packet >> isHost >> isGlobal;
+			event.hostStatus.isHost = isHost != 0;
+			event.hostStatus.isGlobal = isGlobal != 0;
 			break;
+		}
+		case NetworkEvent::Reserved23:
+		case NetworkEvent::Reserved24: {
+			// Drain retired media packet IDs without allocating payload buffers.
+			std::string ignoredPlayer;
+			unsigned int ignoredLength = 0;
+			packet >> ignoredPlayer >> ignoredLength;
+			if (ignoredLength > 65536) return false;
+			packet.advance(ignoredLength);
+			break;
+		}
 		case NetworkEvent::DrawData:
 		case NetworkEvent::DrawUndo:
 		case NetworkEvent::DrawClear:
@@ -116,6 +117,7 @@ bool NetworkEvent::packetToEvent(cpp3ds::Packet& packet, NetworkEvent& event)
 		case NetworkEvent::RoundPass:
 		case NetworkEvent::RoundTimeout:
 		case NetworkEvent::Ping:
+		case NetworkEvent::HostStart:
 			break;
 		default:
 			return false;
@@ -153,6 +155,21 @@ bool NetworkEvent::eventToPacket(NetworkEvent &event, cpp3ds::Packet &packet)
 		case NetworkEvent::DrawColor:
 			packet << event.color;
 			break;
+		case NetworkEvent::SetReady:
+			packet << static_cast<cpp3ds::Uint8>(event.readyValue ? 1 : 0);
+			break;
+		case NetworkEvent::ReadyState:
+			packet << event.readyState.name
+			       << static_cast<cpp3ds::Uint8>(event.readyState.ready ? 1 : 0)
+			       << event.readyState.readyCount;
+			break;
+		case NetworkEvent::RoundCountdown:
+			packet << event.countdown.value;
+			break;
+		case NetworkEvent::HostStatus:
+			packet << static_cast<cpp3ds::Uint8>(event.hostStatus.isHost ? 1 : 0)
+			       << static_cast<cpp3ds::Uint8>(event.hostStatus.isGlobal ? 1 : 0);
+			break;
 		case NetworkEvent::WaitForPlayers:
 			packet << event.wait.value;
 			break;
@@ -161,15 +178,12 @@ bool NetworkEvent::eventToPacket(NetworkEvent &event, cpp3ds::Packet &packet)
 			break;
 		case NetworkEvent::RoundStart:
 		case NetworkEvent::RoundWin:
+		case NetworkEvent::Spectate:
 			packet << event.round.player << event.round.time;
 			break;
-		case NetworkEvent::VoiceData:
-		case NetworkEvent::VoiceEnd:
-			packet << event.voice.player << event.voice.dataLength;
-			packet.append(event.voice.data, event.voice.dataLength);
-			{
-				cpp3ds::Int16 *samples = reinterpret_cast<cpp3ds::Int16 *>(event.voice.data);
-			}
+		case NetworkEvent::Reserved23:
+		case NetworkEvent::Reserved24:
+			// These legacy event IDs are reserved and are never emitted.
 			break;
 		case NetworkEvent::DrawData:
 		case NetworkEvent::DrawUndo:

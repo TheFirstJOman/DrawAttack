@@ -19,8 +19,15 @@ public:
 
 
 private:
+	cpp3ds::Text m_brand;
 	cpp3ds::Text m_textTitle;
+	cpp3ds::Text m_tagline;
 	cpp3ds::Text m_text;
+	cpp3ds::Text m_exitHint;
+	cpp3ds::Text m_bottomTitle;
+	cpp3ds::Text m_bottomLine1;
+	cpp3ds::Text m_bottomLine2;
+	cpp3ds::Text m_bottomFooter;
 
 	bool m_showText;
 	float m_textEffectTime;

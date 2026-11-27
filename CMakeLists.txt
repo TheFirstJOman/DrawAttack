@@ -1,11 +1,11 @@
-cmake_minimum_required(VERSION 2.8)
+cmake_minimum_required(VERSION 3.10)
 
 # Project name without spaces or special characters
 project("DrawAttack")
 
 set(APP_TITLE "DrawAttack")
 set(APP_DESCRIPTION "Multiplayer drawing battle game.")
-set(APP_AUTHOR "Cruel")
+set(APP_AUTHOR "Programs By Josh")
 set(APP_ICON ${PROJECT_SOURCE_DIR}/res/app/icon.png)
 
 # CIA values
@@ -31,12 +31,15 @@ FILE(GLOB_RECURSE TWEEN_ENGINE_SOURCE ${PROJECT_SOURCE_DIR}/external/tween-engin
 set(SOURCE_FILES
 	${PROJECT_SOURCE_DIR}/src/main.cpp
 	${PROJECT_SOURCE_DIR}/src/DrawAttack.cpp
+	${PROJECT_SOURCE_DIR}/src/GameAudio.cpp
 	${PROJECT_SOURCE_DIR}/src/DrawingBoard.cpp
 	${PROJECT_SOURCE_DIR}/src/TweenTransformable.cpp
 	${PROJECT_SOURCE_DIR}/src/SpeechBubble.cpp
 	${PROJECT_SOURCE_DIR}/src/Notification.cpp
 	${PROJECT_SOURCE_DIR}/src/ServerListItem.cpp
 	${PROJECT_SOURCE_DIR}/src/ServerList.cpp
+	${PROJECT_SOURCE_DIR}/src/Network/PBJHttp.cpp
+	${PROJECT_SOURCE_DIR}/src/Network/PBJWebSocket.cpp
 	${PROJECT_SOURCE_DIR}/src/ScoreBoard.cpp
 	${PROJECT_SOURCE_DIR}/src/ChatLog.cpp
 	${PROJECT_SOURCE_DIR}/src/RichText.cpp
@@ -48,6 +51,8 @@ set(SOURCE_FILES
 	${PROJECT_SOURCE_DIR}/src/States/State.cpp
 	${PROJECT_SOURCE_DIR}/src/States/TitleState.cpp
 	${PROJECT_SOURCE_DIR}/src/States/ServerSelectState.cpp
+	${PROJECT_SOURCE_DIR}/src/States/ServerSourceState.cpp
+	${PROJECT_SOURCE_DIR}/src/States/ManualServerState.cpp
 	${PROJECT_SOURCE_DIR}/src/States/PlayState.cpp
 	${PROJECT_SOURCE_DIR}/src/States/PauseState.cpp
 	${PROJECT_SOURCE_DIR}/src/States/TransitionMessageState.cpp
@@ -57,8 +62,6 @@ set(SOURCE_FILES
 	${PROJECT_SOURCE_DIR}/src/Network/Client.cpp
 	${PROJECT_SOURCE_DIR}/src/Network/Player.cpp
 	${PROJECT_SOURCE_DIR}/src/Network/NetworkEvents.cpp
-	${PROJECT_SOURCE_DIR}/src/Network/NetworkSoundRecorder.cpp
-	${PROJECT_SOURCE_DIR}/src/Network/NetworkSoundStream.cpp
 	${TWEEN_ENGINE_SOURCE}
 )
 set(SERVER_SOURCE_FILES
@@ -73,6 +76,8 @@ set(SERVER_SOURCE_FILES
 set(SHADER_AS nihstro)
 FILE(GLOB_RECURSE SHADER_FILES ${PROJECT_SOURCE_DIR}/res/shaders/[^.]*)
 
+option(BUILD_STANDALONE_SERVER "Build the separate desktop server" OFF)
+if(BUILD_STANDALONE_SERVER)
 # Server target
 include_directories(${CPP3DS}/include)
 link_directories(${CPP3DS}/lib)
@@ -81,14 +86,37 @@ set_target_properties(${PROJECT_NAME}-server PROPERTIES COMPILE_DEFINITIONS "EMU
 set_target_properties(${PROJECT_NAME}-server PROPERTIES COMPILE_FLAGS "-std=c++11")
 target_link_libraries(${PROJECT_NAME}-server cpp3ds-emu sfml-system mbedtls mbedx509 mbedcrypto)
 
+endif()
+
 ##################################################
 # Don't usually need to change anything below
 ##################################################
 set(CPP3DS_ARM_FLAGS "-O2 -fno-rtti -fno-exceptions -march=armv6k -mtune=mpcore -mfloat-abi=hard -mtp=soft")
 set(CPP3DS_EMU_FLAGS "-O0")
 
-set(CPP3DS_ARM_LIBS cpp3ds-window cpp3ds-graphics cpp3ds-audio cpp3ds-network cpp3ds-system citro3d mbedtls mbedx509 mbedcrypto ctru freetype png z vorbisenc vorbisfile vorbis ogg bz2 speex speexdsp)
+set(CPP3DS_ARM_LIBS cpp3ds-window cpp3ds-graphics cpp3ds-audio cpp3ds-network cpp3ds-system citro3d mbedtls mbedx509 mbedcrypto ctru freetype png z vorbisidec ogg bz2 speex speexdsp fmt)
 set(CPP3DS_EMU_LIBS cpp3ds-emu sfml-graphics sfml-window sfml-system sfml-network sfml-audio openal GLEW GL jpeg freetype vorbisenc vorbisfile vorbis ogg mbedtls mbedx509 mbedcrypto pthread speex speexdsp)
 
 add_subdirectory(${CPP3DS}/cmake/template_arm build/arm)
-add_subdirectory(${CPP3DS}/cmake/template_emu build/emu)
+
+# libctru deprecated the legacy ARM11/_3DS preprocessor defines.
+# Its current headers expect __3DS__. The cpp3ds ARM template still adds
+# _3DS, so normalize the generated application target after it is created.
+if(TARGET "${APP_TITLE}.elf")
+    get_target_property(DRAWATTACK_ARM_DEFINITIONS "${APP_TITLE}.elf" COMPILE_DEFINITIONS)
+    if(NOT DRAWATTACK_ARM_DEFINITIONS)
+        set(DRAWATTACK_ARM_DEFINITIONS "")
+    endif()
+    list(REMOVE_ITEM DRAWATTACK_ARM_DEFINITIONS "ARM11" "_3DS")
+    list(APPEND DRAWATTACK_ARM_DEFINITIONS "__3DS__")
+    list(REMOVE_DUPLICATES DRAWATTACK_ARM_DEFINITIONS)
+    set_target_properties("${APP_TITLE}.elf" PROPERTIES
+        COMPILE_DEFINITIONS "${DRAWATTACK_ARM_DEFINITIONS}"
+    )
+else()
+    message(FATAL_ERROR "cpp3ds ARM template did not create expected target '${APP_TITLE}.elf'")
+endif()
+option(BUILD_DESKTOP_EMULATOR "Build the desktop emulator" OFF)
+if(BUILD_DESKTOP_EMULATOR)
+    add_subdirectory(${CPP3DS}/cmake/template_emu build/emu)
+endif()
