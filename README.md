@@ -2,6 +2,22 @@
 
 A multiplayer drawing and guessing game for Nintendo 3DS and web browsers.
 
+## Install on Nintendo 3DS
+
+**Quick install with FBI**
+
+1. Connect your Nintendo 3DS to Wi-Fi.
+2. Open **FBI** and choose **Remote Install → Scan QR Code**.
+3. Scan the QR code below. FBI will download and install DrawAttack.
+
+<p align="center">
+  <img src="docs/assets/DrawAttack-FBI-QR.svg" alt="Scan with FBI to install DrawAttack" width="360">
+</p>
+
+[Download the CIA directly](https://github.com/TheFirstJOman/DrawAttack/releases/download/v0.7.6.6/DrawAttack.cia) · [View all releases](https://github.com/TheFirstJOman/DrawAttack/releases)
+
+Homebrew Launcher users can download **DrawAttack.3dsx** from the same [release](https://github.com/TheFirstJOman/DrawAttack/releases/tag/v0.7.6.6).
+
 This repository is the **Programs By Josh (PBJ)** continuation of the original DrawAttack project created by [Cruel](https://github.com/Cruel/DrawAttack).
 
 PBJ maintains and extends the game while preserving the original project history and applicable third-party credits.
